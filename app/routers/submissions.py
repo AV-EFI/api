@@ -24,8 +24,8 @@ from ..helpers.submission_payload import decode_payload
 from ..helpers.submission_store import QueueLimitReached, SubmissionStore
 from ..helpers.submission_validation import (
     check_records,
-    decode_envelope,
     invalid_envelope,
+    rejection_envelope,
     validation_fingerprint,
 )
 from ..models.submission import SubmissionJob
@@ -134,17 +134,23 @@ async def create_submission(
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        raise HTTPException(status_code=422, detail="Invalid JSON") from None
+        return JSONResponse(
+            status_code=422, content=rejection_envelope("Invalid JSON")
+        )
 
     try:
         records = decode_payload(data)
     except ValidationError:
-        return JSONResponse(status_code=422, content=decode_envelope())
+        return JSONResponse(
+            status_code=422,
+            content=rejection_envelope("Invalid AVefi records"),
+        )
 
     if len(records) > settings.SUBMISSION_MAX_RECORDS:
-        raise HTTPException(
-            status_code=422, detail="Record limit exceeded"
-        ) from None
+        return JSONResponse(
+            status_code=422,
+            content=rejection_envelope("Record limit exceeded"),
+        )
 
     result = await asyncio.to_thread(check_records, records)
     if not result.passed:

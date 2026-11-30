@@ -6,8 +6,8 @@ from app.core.config import settings
 from app.helpers.submission_payload import decode_payload
 from app.helpers.submission_validation import (
     check_records,
-    decode_envelope,
     invalid_envelope,
+    rejection_envelope,
     validation_fingerprint,
 )
 
@@ -117,11 +117,12 @@ def test_invalid_envelope_truncates_diagnostics():
     assert len(envelope["diagnostics"]) == 1
 
 
-def test_decode_envelope_has_no_diagnostics():
-    envelope = decode_envelope()
+def test_rejection_envelope_has_no_diagnostics():
+    envelope = rejection_envelope("Invalid AVefi records")
 
     assert envelope["detail"] == "Invalid AVefi records"
     assert envelope["invalid"] == 0
     assert envelope["dependants"] == 0
     assert envelope["truncated"] is False
+    assert envelope["validator"] == validation_fingerprint()
     assert envelope["diagnostics"] == []

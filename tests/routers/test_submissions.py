@@ -200,6 +200,18 @@ def test_invalid_json_returns_422(
             auth=("SDK", "password"),
         )
     assert response.status_code == 422
+    body = response.json()
+    assert body["detail"] == "Invalid JSON"
+    assert body["invalid"] == 0
+    assert body["dependants"] == 0
+    assert body["truncated"] is False
+    assert body["diagnostics"] == []
+    assert {
+        "package",
+        "version",
+        "sha256",
+        "report_contract",
+    } <= set(body["validator"])
 
 
 def test_schema_invalid_returns_422(
@@ -226,6 +238,18 @@ def test_record_count_limit_returns_422(
             f"{EFI_PATH}/submissions", json=records, auth=("SDK", "password")
         )
     assert response.status_code == 422
+    body = response.json()
+    assert body["detail"] == "Record limit exceeded"
+    assert body["invalid"] == 0
+    assert body["dependants"] == 0
+    assert body["truncated"] is False
+    assert body["diagnostics"] == []
+    assert {
+        "package",
+        "version",
+        "sha256",
+        "report_contract",
+    } <= set(body["validator"])
 
 
 def test_create_single_record_returns_202(

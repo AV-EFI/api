@@ -57,10 +57,10 @@ def invalid_envelope(result: CheckResult) -> dict:
     }
 
 
-def decode_envelope() -> dict:
-    """Return the 422 body for a payload that is not AVefi JSON."""
+def rejection_envelope(detail: str) -> dict:
+    """Return the flat 422 body for a request rejected before validation."""
     return {
-        "detail": "Invalid AVefi records",
+        "detail": detail,
         "invalid": 0,
         "dependants": 0,
         "truncated": False,
