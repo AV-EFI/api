@@ -55,6 +55,7 @@ def test_submission_job_constraints_and_indexes():
     assert "ix_submission_jobs_status_next_attempt" in index_ddl
     assert "record_count INTEGER" in ddl
     assert "payload_bytes INTEGER" in ddl
+    assert "normalisation_count INTEGER DEFAULT 0 NOT NULL" in ddl
     assert "validation_fingerprint JSON" in ddl
 
 
@@ -121,6 +122,7 @@ def test_submission_models_accept_job_and_failure_checkpoint_values():
     )
 
     assert job.attempt_count == 0
+    assert job.normalisation_count == 0
     assert job.validation_fingerprint["package"] == "0.6.0"
     assert entry.submission_token == job.token
     assert entry.error_code == "handle_unavailable"

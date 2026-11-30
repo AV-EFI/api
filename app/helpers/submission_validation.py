@@ -2,12 +2,16 @@
 
 from functools import lru_cache
 import logging
+from typing import Any
 
 from avefi_schema import model_pydantic_v2 as efi
 from avefi_validate import (
     REPORT_CONTRACT_VERSION,
     CheckResult,
+    NormalisationResult,
     get_schema_validator,
+    load_schema,
+    normalise_document,
     pass_checks,
     schema_fingerprint,
 )
@@ -21,6 +25,17 @@ log = logging.getLogger(__name__)
 def _validator():
     """Return the packaged schema validator, built once per process."""
     return get_schema_validator()
+
+
+@lru_cache(maxsize=1)
+def _schema_document() -> dict:
+    """Return the packaged JSON Schema, loaded once per process."""
+    return load_schema()
+
+
+def normalise_payload(data: Any) -> NormalisationResult:
+    """Return the payload with safe schema repairs applied."""
+    return normalise_document(data, schema=_schema_document())
 
 
 @lru_cache(maxsize=1)

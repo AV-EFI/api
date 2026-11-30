@@ -1,10 +1,20 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class SubmissionNormalisation(BaseModel):
+    record: str | None = None
+    pointer: str
+    before: str
+    after: str
+    rule: str
 
 
 class SubmissionAccepted(BaseModel):
     token: str
     status: str
     status_url: str
+    normalisation_count: int
+    normalisations: list[SubmissionNormalisation] = Field(default_factory=list)
 
 
 class SubmissionStatus(BaseModel):

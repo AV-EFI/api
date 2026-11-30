@@ -42,6 +42,7 @@ def _job_args(**overrides):
         "payload": [{"category": "avefi:WorkVariant"}],
         "payload_digest": "d" * 64,
         "record_count": 1,
+        "normalisation_count": 2,
         "payload_bytes": 100,
     }
     args.update(overrides)
@@ -57,6 +58,7 @@ def test_create_queued_job_acquires_lock_and_inserts():
 
     assert isinstance(job, SubmissionJob)
     assert job.status == "queued"
+    assert job.normalisation_count == 2
     db.execute.assert_awaited_once()
     db.commit.assert_awaited_once()
     db.add.assert_called_once()

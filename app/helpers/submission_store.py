@@ -48,6 +48,7 @@ class SubmissionStore:
         payload: dict | list,
         payload_digest: str,
         record_count: int,
+        normalisation_count: int,
         payload_bytes: int,
         validation_fingerprint: dict | None = None,
     ) -> SubmissionJob:
@@ -96,6 +97,7 @@ class SubmissionStore:
             payload_digest=payload_digest,
             validation_fingerprint=validation_fingerprint,
             record_count=record_count,
+            normalisation_count=normalisation_count,
             payload_bytes=payload_bytes,
             status="queued",
         )

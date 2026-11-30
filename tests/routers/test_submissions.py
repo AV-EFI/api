@@ -1,4 +1,6 @@
 from datetime import UTC, datetime
+import hashlib
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -118,6 +120,18 @@ def _submission():
             "is_item_of": _local("m1"),
         },
     ]
+
+
+def _normalisation_submission():
+    """Return a valid submission with one repairable authority identifier."""
+    records = _submission()
+    records[0]["same_as"] = [
+        {
+            "category": "avefi:WikidataResource",
+            "id": "https://www.wikidata.org/entity/Q42",
+        }
+    ]
+    return records
 
 
 def _invalid_record():
@@ -266,15 +280,135 @@ def test_create_single_record_returns_202(
     body = response.json()
     assert body["status"] == "queued"
     assert body["status_url"].startswith("/rest/v1/submissions/")
+    assert body["normalisation_count"] == 0
+    assert body["normalisations"] == []
     store.create_queued_job.assert_awaited_once()
     kwargs = store.create_queued_job.await_args.kwargs
     assert kwargs["record_count"] == 3
+    assert kwargs["normalisation_count"] == 0
+    assert kwargs["payload"] == _submission()
     assert {
         "package",
         "version",
         "sha256",
         "report_contract",
     } <= set(kwargs["validation_fingerprint"])
+
+
+def test_create_normalises_authority_identifier_returns_202(
+    api_client, auth_identity, service_credentials_ok
+):
+    store = _store()
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.post(
+            f"{EFI_PATH}/submissions",
+            json=_normalisation_submission(),
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 202
+    body = response.json()
+    assert body["normalisation_count"] == 1
+    assert body["normalisations"] == [
+        {
+            "record": "WorkVariant.w1",
+            "pointer": "/same_as/0/id",
+            "before": "https://www.wikidata.org/entity/Q42",
+            "after": "Q42",
+            "rule": "wikidata-id",
+        }
+    ]
+
+    store.create_queued_job.assert_awaited_once()
+    kwargs = store.create_queued_job.await_args.kwargs
+    assert kwargs["normalisation_count"] == 1
+    assert kwargs["payload"][0]["same_as"][0]["id"] == "Q42"
+    stored = json.dumps(
+        kwargs["payload"],
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    assert kwargs["payload_digest"] == hashlib.sha256(stored).hexdigest()
+    assert kwargs["payload_bytes"] == len(stored)
+
+
+def test_stored_payload_keeps_local_ids_and_source_keys(
+    api_client, auth_identity, service_credentials_ok
+):
+    records = _submission()
+    records[0]["described_by"] = [
+        {
+            "has_issuer_name": "Stiftung Deutsche Kinemathek",
+            "has_issuer_id": "https://w3id.org/isil/DE-MUS-407010",
+            "has_source_key": ["source-key"],
+        }
+    ]
+    store = _store()
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.post(
+            f"{EFI_PATH}/submissions",
+            json=records,
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 202
+    kwargs = store.create_queued_job.await_args.kwargs
+    assert kwargs["normalisation_count"] == 0
+    assert (
+        kwargs["payload"][0]["has_identifier"] == records[0]["has_identifier"]
+    )
+    assert kwargs["payload"][0]["described_by"][0]["has_source_key"] == [
+        "source-key"
+    ]
+
+
+def test_local_identifier_whitespace_returns_422(
+    api_client, auth_identity, service_credentials_ok
+):
+    records = _submission()
+    records[0]["has_identifier"][0]["id"] = " w1 "
+    store = _store()
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.post(
+            f"{EFI_PATH}/submissions",
+            json=records,
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 422
+    body = response.json()
+    assert "schema.violation" in {
+        diagnostic["code"] for diagnostic in body["diagnostics"]
+    }
+    store.create_queued_job.assert_not_awaited()
+
+
+def test_source_key_whitespace_returns_422(
+    api_client, auth_identity, service_credentials_ok
+):
+    records = _submission()
+    records[0]["described_by"] = [
+        {
+            "has_issuer_name": "Stiftung Deutsche Kinemathek",
+            "has_issuer_id": "https://w3id.org/isil/DE-MUS-407010",
+            "has_source_key": [" source-key "],
+        }
+    ]
+    store = _store()
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.post(
+            f"{EFI_PATH}/submissions",
+            json=records,
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 422
+    body = response.json()
+    assert "schema.violation" in {
+        diagnostic["code"] for diagnostic in body["diagnostics"]
+    }
+    store.create_queued_job.assert_not_awaited()
 
 
 def test_mutual_equivalence_is_accepted(

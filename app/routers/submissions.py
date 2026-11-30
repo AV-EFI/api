@@ -25,6 +25,7 @@ from ..helpers.submission_store import QueueLimitReached, SubmissionStore
 from ..helpers.submission_validation import (
     check_records,
     invalid_envelope,
+    normalise_payload,
     rejection_envelope,
     validation_fingerprint,
 )
@@ -33,6 +34,7 @@ from ..schemas.submissions import (
     SubmissionAccepted,
     SubmissionJournalEntry,
     SubmissionJournalPage,
+    SubmissionNormalisation,
     SubmissionStatus,
 )
 
@@ -138,8 +140,10 @@ async def create_submission(
             status_code=422, content=rejection_envelope("Invalid JSON")
         )
 
+    normalised = normalise_payload(data)
+
     try:
-        records = decode_payload(data)
+        records = decode_payload(normalised.document)
     except ValidationError:
         return JSONResponse(
             status_code=422,
@@ -156,6 +160,13 @@ async def create_submission(
     if not result.passed:
         return JSONResponse(status_code=422, content=invalid_envelope(result))
 
+    stored_payload = json.dumps(
+        normalised.document,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+
     store = _store(db)
     token = str(uuid.uuid4())
     try:
@@ -165,11 +176,12 @@ async def create_submission(
             provider_handle=identity.provider_handle,
             prefix=identity.prefix,
             issuer_profile=identity.profile,
-            payload=data,
-            payload_digest=hashlib.sha256(raw).hexdigest(),
+            payload=normalised.document,
+            payload_digest=hashlib.sha256(stored_payload).hexdigest(),
             record_count=len(records),
+            normalisation_count=len(normalised.changes),
             validation_fingerprint=validation_fingerprint(),
-            payload_bytes=len(raw),
+            payload_bytes=len(stored_payload),
         )
     except QueueLimitReached:
         raise HTTPException(
@@ -180,6 +192,11 @@ async def create_submission(
         token=token,
         status="queued",
         status_url=f"/rest/v1/submissions/{token}",
+        normalisation_count=len(normalised.changes),
+        normalisations=[
+            SubmissionNormalisation(**change.to_dict())
+            for change in normalised.changes
+        ],
     )
 
 

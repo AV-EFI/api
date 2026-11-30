@@ -72,6 +72,12 @@ class SubmissionJob(Base):
         JSON, nullable=True, default=None
     )
     attempt_count: Mapped[int] = mapped_column(Integer, default=0)
+    normalisation_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
     worker_id: Mapped[str | None] = mapped_column(
         String(255), nullable=True, default=None
     )

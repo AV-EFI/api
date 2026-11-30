@@ -50,6 +50,7 @@ async def _create(
             payload=[{"category": "avefi:WorkVariant"}],
             payload_digest="d" * 64,
             record_count=1,
+            normalisation_count=1,
             payload_bytes=100,
             validation_fingerprint=fingerprint,
         )
@@ -96,6 +97,7 @@ def test_create_persists_the_validation_fingerprint(postgres_url):
             job = await _job(maker, "job-1")
 
             assert job.validation_fingerprint == fingerprint
+            assert job.normalisation_count == 1
         finally:
             await engine.dispose()
 

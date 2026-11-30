@@ -7,6 +7,7 @@ from app.helpers.submission_payload import decode_payload
 from app.helpers.submission_validation import (
     check_records,
     invalid_envelope,
+    normalise_payload,
     rejection_envelope,
     validation_fingerprint,
 )
@@ -81,6 +82,27 @@ def test_fingerprint_names_the_validator_and_schema():
     assert fingerprint["report_contract"] == "1.1"
     assert len(fingerprint["sha256"]) == 64
     assert validation_fingerprint() is fingerprint
+
+
+def test_normalise_payload_repairs_authority_identifiers():
+    records = _hierarchy()
+    records[0]["same_as"] = [
+        {
+            "category": "avefi:WikidataResource",
+            "id": "https://www.wikidata.org/entity/Q42",
+        }
+    ]
+
+    result = normalise_payload(records)
+
+    assert result.document[0]["same_as"][0]["id"] == "Q42"
+    assert len(result.changes) == 1
+    change = result.changes[0]
+    assert change.record == "WorkVariant.w1"
+    assert change.pointer == "/same_as/0/id"
+    assert change.before == "https://www.wikidata.org/entity/Q42"
+    assert change.after == "Q42"
+    assert change.rule == "wikidata-id"
 
 
 def test_a_complete_hierarchy_passes():
