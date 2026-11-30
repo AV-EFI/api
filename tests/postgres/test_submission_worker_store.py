@@ -90,7 +90,7 @@ def test_create_persists_the_validation_fingerprint(postgres_url):
     async def scenario():
         engine, maker = _maker(postgres_url)
         try:
-            fingerprint = {"package": "0.5.0", "version": "2.0"}
+            fingerprint = {"package": "0.6.0", "version": "2.0"}
             await _create(maker, "job-1", fingerprint=fingerprint)
 
             job = await _job(maker, "job-1")

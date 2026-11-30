@@ -99,7 +99,7 @@ def test_submission_models_accept_job_and_failure_checkpoint_values():
         payload_bytes=32,
         status="queued",
         validation_fingerprint={
-            "package": "0.5.0",
+            "package": "0.6.0",
             "version": "2.0",
             "sha256": "b" * 64,
         },
@@ -121,6 +121,6 @@ def test_submission_models_accept_job_and_failure_checkpoint_values():
     )
 
     assert job.attempt_count == 0
-    assert job.validation_fingerprint["package"] == "0.5.0"
+    assert job.validation_fingerprint["package"] == "0.6.0"
     assert entry.submission_token == job.token
     assert entry.error_code == "handle_unavailable"
