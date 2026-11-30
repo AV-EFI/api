@@ -22,6 +22,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `dependants`, `truncated`, the validator fingerprint, and capped
   diagnostics.
 - The validator/schema fingerprint is stored on accepted submission jobs.
+- Submission intake normalises safe schema values before validation.
+  A successful `202` reports `normalisations` with the record, pointer,
+  before/after values and rule, and the job stores the normalisation
+  count.
+- Local identifiers and source keys remain unchanged, so clients can
+  map created PIDs back to submitted records.
 
 ### Changed
 
@@ -29,3 +35,5 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Symmetric `same_as` and `is_copy_of` links are references only, and Item
   `same_as` is tracked so PIDs are rewritten without creating a dependency
   cycle.
+- Accepted submission payloads are stored in normalised form.
+  `payload_digest` and `payload_bytes` now describe the stored payload.
