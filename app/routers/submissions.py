@@ -20,7 +20,7 @@ from ..helpers.submission_auth import (
     require_service_credentials,
     resolve_submission_identity,
 )
-from ..helpers.submission_payload import decode_payload
+from ..helpers.submission_payload import decode_payload, raw_record_count
 from ..helpers.submission_store import QueueLimitReached, SubmissionStore
 from ..helpers.submission_validation import (
     check_records,
@@ -138,6 +138,12 @@ async def create_submission(
     except json.JSONDecodeError:
         return JSONResponse(
             status_code=422, content=rejection_envelope("Invalid JSON")
+        )
+
+    if raw_record_count(data) > settings.SUBMISSION_MAX_RECORDS:
+        return JSONResponse(
+            status_code=422,
+            content=rejection_envelope("Record limit exceeded"),
         )
 
     normalised = normalise_payload(data)

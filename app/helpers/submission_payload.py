@@ -11,3 +11,8 @@ def decode_payload(data) -> list[efi.MovingImageRecord]:
 def record_count(data) -> int:
     """Validate submitted JSON and return the number of records."""
     return len(decode_payload(data))
+
+
+def raw_record_count(data) -> int:
+    """Return the number of records without parsing or validating them."""
+    return len(data) if isinstance(data, list) else 1

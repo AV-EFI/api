@@ -266,6 +266,32 @@ def test_record_count_limit_returns_422(
     } <= set(body["validator"])
 
 
+def test_record_count_limit_is_checked_before_normalisation(
+    api_client, auth_identity, service_credentials_ok
+):
+    records = _submission() * 2
+    with (
+        patch("app.routers.submissions.SubmissionStore"),
+        patch.object(settings, "SUBMISSION_MAX_RECORDS", 1),
+        patch(
+            "app.routers.submissions.normalise_payload",
+            side_effect=AssertionError("normalised too early"),
+        ) as normalise,
+        patch(
+            "app.routers.submissions.decode_payload",
+            side_effect=AssertionError("decoded too early"),
+        ) as decode,
+    ):
+        response = api_client.post(
+            f"{EFI_PATH}/submissions", json=records, auth=("SDK", "password")
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Record limit exceeded"
+    normalise.assert_not_called()
+    decode.assert_not_called()
+
+
 def test_create_single_record_returns_202(
     api_client, auth_identity, service_credentials_ok
 ):
