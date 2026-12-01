@@ -112,7 +112,7 @@ class Scheduler:
         result_log,
         input_file=None,
         checkpoint: Callable[[dict[str, Any]], None] | None = None,
-        before_task: Callable[["Task"], None] | None = None,
+        before_remote: Callable[["Task"], None] | None = None,
         error_classifier: (
             Callable[[BaseException], tuple[str, str]] | None
         ) = None,
@@ -123,7 +123,7 @@ class Scheduler:
         self.handlers = []
         self.referencing = defaultdict(list)
         self.checkpoint = checkpoint or (lambda entry: None)
-        self.before_task = before_task or (lambda task: None)
+        self.before_remote = before_remote or (lambda task: None)
         self.error_classifier = error_classifier or _default_error
         if input_file:
             self.load_from_file(input_file)
@@ -299,7 +299,6 @@ class Scheduler:
         sorter = graphlib.TopologicalSorter(graph)
         for task in sorter.static_order():
             try:
-                self.before_task(task)
                 task.execute()
             except CheckpointAborted:
                 raise
@@ -353,6 +352,11 @@ class Task:
         """Return unique string for hashing."""
         return hash(self.name)
 
+    def _call(self, fn, *args, **kwargs):
+        """Renew the job lease, then perform one remote request."""
+        self.handler.scheduler.before_remote(self)
+        return fn(*args, **kwargs)
+
     def execute(self):
         handler = self.handler
         if self.operation == Operation.CREATE:
@@ -363,16 +367,18 @@ class Task:
                 handler.record.has_item = []
             planned_pid = handler.pid
             if planned_pid is None:
-                r = self.client.create(handler.record)
+                r = self._call(self.client.create, handler.record)
             else:
                 try:
-                    r = self.client.create(handler.record, pid=planned_pid)
+                    r = self._call(
+                        self.client.create, handler.record, pid=planned_pid
+                    )
                 except httpx2.HTTPStatusError as exc:
                     if exc.response.status_code != 412:
                         raise
                     # A previous attempt created the resource but did not
                     # get to persist its checkpoint. Adopt it if valid.
-                    r = self.client.get(planned_pid)
+                    r = self._call(self.client.get, planned_pid)
             response_pid, response_record = self.client.efi_from_response(r)
             if planned_pid is not None and response_pid != planned_pid:
                 raise RuntimeError(
@@ -389,7 +395,7 @@ class Task:
                 has_item = []
                 if not handler.tasks.get(Operation.CREATE):
                     try:
-                        r = self.client.get(handler.pid)
+                        r = self._call(self.client.get, handler.pid)
                     except httpx2.HTTPStatusError as e:
                         if e.response.status_code == 404 and handler.record:
                             log.warning(
@@ -433,7 +439,7 @@ class Task:
                     # it at that
                     has_item.append(item_id)
                 handler.record.has_item = has_item
-            r = self.client.update(handler.pid, handler.record)
+            r = self._call(self.client.update, handler.pid, handler.record)
             # Todo: Update references if PID has become an alias
             handler.pid, handler.record = self.client.efi_from_response(r)
 

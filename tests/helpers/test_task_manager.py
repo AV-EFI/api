@@ -108,42 +108,6 @@ def test_apply_planned_pids_requires_a_plan_for_every_create():
         scheduler.apply_planned_pids({})
 
 
-def test_before_task_runs_before_execution():
-    task = _Task(_Handler())
-    calls = []
-
-    def before(current):
-        calls.append(current)
-
-    scheduler = Scheduler(
-        client=MagicMock(),
-        result_log=[],
-        before_task=before,
-    )
-    scheduler.execute_graph({task: set()})
-
-    assert calls == [task]
-    assert task.executed is True
-
-
-def test_before_task_aborts_execution_when_lease_is_lost():
-    task = _Task(_Handler())
-
-    def before(current):
-        raise CheckpointAborted
-
-    scheduler = Scheduler(
-        client=MagicMock(),
-        result_log=[],
-        before_task=before,
-    )
-
-    with pytest.raises(CheckpointAborted):
-        scheduler.execute_graph({task: set()})
-
-    assert task.executed is False
-
-
 def _status_error(status: int) -> HTTPStatusError:
     request = Request("PUT", "https://handles.example/pid")
     response = Response(status, request=request)
@@ -155,6 +119,7 @@ def _create_task(client):
         client=client,
         result_log=[],
         checkpoint=MagicMock(),
+        before_remote=lambda task: None,
     )
     handler = SimpleNamespace(
         scheduler=scheduler,
@@ -164,6 +129,77 @@ def _create_task(client):
         name=("avefi:LocalResource", "local-1"),
     )
     return Task(Operation.CREATE, handler), handler, scheduler
+
+
+def _record_call(calls, name, result=None, error=None):
+    def call(*args, **kwargs):
+        calls.append(name)
+        if error is not None:
+            raise error
+        return result
+
+    return call
+
+
+def test_task_renews_lease_before_every_remote_call():
+    calls = []
+    client = MagicMock()
+    client.create.side_effect = _record_call(
+        calls, "create", error=_status_error(412)
+    )
+    client.get.side_effect = _record_call(calls, "get", result="existing")
+    client.efi_from_response.return_value = ("21.11155/PLANNED", object())
+    task, _, scheduler = _create_task(client)
+    scheduler.before_remote = lambda task: calls.append("renew")
+
+    task.execute()
+
+    assert calls == ["renew", "create", "renew", "get"]
+
+
+def test_task_renews_lease_before_unplanned_create():
+    calls = []
+    client = MagicMock()
+    client.create.side_effect = _record_call(calls, "create", result="r")
+    client.efi_from_response.return_value = ("21.11155/NEW", object())
+    task, handler, scheduler = _create_task(client)
+    handler.pid = None
+    scheduler.before_remote = lambda task: calls.append("renew")
+
+    task.execute()
+
+    assert calls == ["renew", "create"]
+
+
+def test_task_renews_lease_before_update():
+    calls = []
+    client = MagicMock()
+    client.update.side_effect = _record_call(calls, "update", result="r")
+    client.efi_from_response.return_value = ("21.11155/PLANNED", object())
+    task, _, scheduler = _create_task(client)
+    task.operation = Operation.UPDATE
+    scheduler.before_remote = lambda task: calls.append("renew")
+
+    task.execute()
+
+    assert calls == ["renew", "update"]
+
+
+def test_task_aborts_before_first_remote_call_when_lease_is_lost():
+    client = MagicMock()
+    task, _, scheduler = _create_task(client)
+
+    def lost(task):
+        raise CheckpointAborted
+
+    scheduler.before_remote = lost
+
+    with pytest.raises(CheckpointAborted):
+        task.execute()
+
+    client.create.assert_not_called()
+    client.get.assert_not_called()
+    client.update.assert_not_called()
 
 
 def test_create_adopts_existing_record_after_412():

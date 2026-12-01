@@ -104,7 +104,7 @@ class _Checkpoint:
         except LeaseLost as exc:
             raise CheckpointAborted from exc
 
-    def before_task(self, task) -> None:
+    def before_remote(self, task) -> None:
         """Verify and extend the lease immediately before a remote call."""
         try:
             extended = _run_on_loop(self.loop, self._extend())
@@ -222,7 +222,7 @@ def _run_job(job: dict[str, Any], loop: asyncio.AbstractEventLoop) -> None:
                 client,
                 result_log,
                 checkpoint=checkpoint,
-                before_task=checkpoint.before_task,
+                before_remote=checkpoint.before_remote,
                 error_classifier=_scheduler_classifier,
             )
             for record in records:
