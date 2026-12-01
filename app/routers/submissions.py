@@ -16,6 +16,7 @@ from ..core.db import get_db
 from ..helpers.submission_auth import (
     InvalidSubmissionCredentials,
     SubmissionAuthUnavailable,
+    SubmissionAuthUnexpected,
     SubmissionIdentity,
     require_service_credentials,
     resolve_submission_identity,
@@ -69,6 +70,10 @@ async def get_submission_identity(
     except SubmissionAuthUnavailable:
         raise HTTPException(
             status_code=503, detail="Service Unavailable"
+        ) from None
+    except SubmissionAuthUnexpected:
+        raise HTTPException(
+            status_code=500, detail="Internal Server Error"
         ) from None
 
 

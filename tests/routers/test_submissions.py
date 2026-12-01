@@ -11,6 +11,7 @@ from app.core.db import get_db
 from app.helpers.submission_auth import (
     InvalidSubmissionCredentials,
     SubmissionAuthUnavailable,
+    SubmissionAuthUnexpected,
     SubmissionIdentity,
 )
 from app.helpers.submission_store import QueueLimitReached
@@ -188,6 +189,19 @@ def test_auth_unavailable_returns_503(api_client):
             auth=("SDK", "password"),
         )
     assert response.status_code == 503
+
+
+def test_unexpected_auth_failure_returns_500(api_client):
+    with patch(
+        "app.routers.submissions.resolve_submission_identity",
+        side_effect=SubmissionAuthUnexpected,
+    ):
+        response = api_client.post(
+            f"{EFI_PATH}/submissions",
+            json=_submission(),
+            auth=("SDK", "password"),
+        )
+    assert response.status_code == 500
 
 
 def test_oversized_body_returns_413(

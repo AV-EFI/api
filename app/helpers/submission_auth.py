@@ -5,7 +5,7 @@ from typing import Any
 from elasticsearch import Elasticsearch
 from elasticsearch.exceptions import ApiError
 from elasticsearch.exceptions import ConnectionError as ESConnectionError
-from httpx2 import HTTPStatusError
+from httpx2 import HTTPStatusError, TimeoutException, TransportError
 
 from ..core.config import (
     HandleConfigError,
@@ -38,6 +38,10 @@ class InvalidSubmissionCredentials(SubmissionAuthError):
 
 class SubmissionAuthUnavailable(SubmissionAuthError):
     """An authorization dependency or its data is currently unavailable."""
+
+
+class SubmissionAuthUnexpected(SubmissionAuthError):
+    """Authorization failed for a reason that is not the caller's fault."""
 
 
 @dataclass(frozen=True)
@@ -189,11 +193,27 @@ def resolve_submission_identity(
         status_code = exc.response.status_code
         if status_code in (401, 403):
             raise InvalidSubmissionCredentials from exc
-        log.warning("Handle authentication failed with HTTP %s", status_code)
+        if status_code >= 500:
+            log.warning(
+                "Handle authentication failed with HTTP %s", status_code
+            )
+            raise SubmissionAuthUnavailable from exc
+        log.error(
+            "Unexpected Handle response while authenticating a submission:"
+            " HTTP %s",
+            status_code,
+        )
+        raise SubmissionAuthUnexpected(
+            f"unexpected Handle status {status_code}"
+        ) from exc
+    except (TransportError, TimeoutException) as exc:
+        log.warning(
+            "Handle authentication unavailable: %s", type(exc).__name__
+        )
         raise SubmissionAuthUnavailable from exc
     except Exception as exc:
-        log.warning("Handle authentication unavailable: %s", exc)
-        raise SubmissionAuthUnavailable from exc
+        log.exception("Unexpected Handle authentication failure")
+        raise SubmissionAuthUnexpected from exc
     finally:
         api.close()
 

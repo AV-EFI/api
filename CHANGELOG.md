@@ -37,3 +37,6 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cycle.
 - Accepted submission payloads are stored in normalised form.
   `payload_digest` and `payload_bytes` now describe the stored payload.
+- Submission authentication distinguishes rejected credentials (`401`),
+  dependency outages (`503`) and unexpected Handle failures (`500`)
+  instead of reporting every non-credential failure as `503`.

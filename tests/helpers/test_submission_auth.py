@@ -2,7 +2,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from elasticsearch.exceptions import ConnectionError as ESConnectionError
-from httpx2 import HTTPStatusError, Request, Response
+from httpx2 import ConnectError, HTTPStatusError, Request, Response
 import pytest
 
 from app.core.config import (
@@ -18,6 +18,7 @@ from app.helpers.submission_auth import (
     ISSUER_SAME_AS_FIELD,
     InvalidSubmissionCredentials,
     SubmissionAuthUnavailable,
+    SubmissionAuthUnexpected,
     lookup_submission_identity,
     require_service_credentials,
     resolve_submission_identity,
@@ -220,6 +221,51 @@ def test_resolve_maps_handle_server_failure_to_unavailable():
         )
 
     api.close.assert_called_once_with()
+
+
+def _handle_error(status):
+    request = Request("GET", "https://handles.example/21.11155/SDK")
+    return HTTPStatusError(
+        "failed", request=request, response=Response(status, request=request)
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (_handle_error(404), SubmissionAuthUnexpected),
+        (_handle_error(502), SubmissionAuthUnavailable),
+        (ConnectError("connection refused"), SubmissionAuthUnavailable),
+        (RuntimeError("unexpected"), SubmissionAuthUnexpected),
+    ],
+    ids=["non-auth-4xx", "upstream-5xx", "transport", "unexpected"],
+)
+def test_resolve_maps_handle_failures(error, expected, caplog):
+    elasticsearch_client = MagicMock()
+    elasticsearch_client.search.return_value = {
+        "hits": {"hits": [_hit(**_source())]}
+    }
+    api = MagicMock()
+    api.get.side_effect = error
+
+    with (
+        patch(
+            "app.helpers.submission_auth.create_user_client", return_value=api
+        ),
+        patch(
+            "app.helpers.submission_auth.get_handle_base_url",
+            return_value="https://handles.example/",
+        ),
+        pytest.raises(expected),
+    ):
+        resolve_submission_identity(
+            "SDK",
+            "client-password",
+            elasticsearch_client=elasticsearch_client,
+        )
+
+    api.close.assert_called_once_with()
+    assert "client-password" not in caplog.text
 
 
 def test_resolve_maps_missing_handle_config_to_unavailable(caplog):
