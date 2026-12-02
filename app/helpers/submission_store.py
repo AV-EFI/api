@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.config import settings
+from app.helpers.submission_notify import notify_new_job
 from app.models.submission import (
     SubmissionJob,
     SubmissionJournalEntry,
@@ -102,6 +103,7 @@ class SubmissionStore:
             status="queued",
         )
         self.db.add(job)
+        await notify_new_job(self.db)
         await self.db.commit()
         await self.db.refresh(job)
         return job

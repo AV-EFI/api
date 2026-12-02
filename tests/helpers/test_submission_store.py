@@ -59,9 +59,31 @@ def test_create_queued_job_acquires_lock_and_inserts():
     assert isinstance(job, SubmissionJob)
     assert job.status == "queued"
     assert job.normalisation_count == 2
-    db.execute.assert_awaited_once()
+    statements = [str(call.args[0]) for call in db.execute.await_args_list]
+    assert any("pg_advisory_xact_lock" in sql for sql in statements)
+    assert any("pg_notify" in sql for sql in statements)
     db.commit.assert_awaited_once()
     db.add.assert_called_once()
+
+
+def test_create_queued_job_notifies_before_commit():
+    db = _db()
+    events = []
+
+    async def execute(*args, **kwargs):
+        events.append("execute")
+
+    async def commit():
+        events.append("commit")
+
+    db.execute.side_effect = execute
+    db.commit.side_effect = commit
+    store = SubmissionStore(db)
+
+    with patch.object(settings, "SUBMISSION_MAX_QUEUED_JOBS_PER_PROVIDER", 10):
+        _run(store.create_queued_job(**_job_args()))
+
+    assert events == ["execute", "execute", "commit"]
 
 
 def test_create_queued_job_rejects_job_quota():
