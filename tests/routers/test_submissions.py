@@ -677,3 +677,199 @@ def test_journal_paginates_entries(api_client, auth_identity):
     body = response.json()
     assert len(body["entries"]) == 2
     assert body["entries"][0]["sequence"] == 1
+
+
+def test_status_succeeded_reports_finished_at(api_client, auth_identity):
+    now = datetime.now(UTC)
+    job = _job()
+    job.status = "succeeded"
+    job.started_at = now
+    job.finished_at = now
+    store = _store(
+        get_job=AsyncMock(return_value=job),
+        get_journal_counts=AsyncMock(return_value=(4, 0)),
+    )
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.get(
+            f"{EFI_PATH}/submissions/token-1", auth=("SDK", "password")
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "succeeded"
+    assert body["completed_operations"] == 4
+    assert body["failed_operations"] == 0
+    assert body["finished_at"] == int(now.timestamp())
+    assert body["failure_code"] is None
+    assert body["failure_message"] is None
+
+
+def test_status_failed_reports_failure_details(api_client, auth_identity):
+    now = datetime.now(UTC)
+    job = _job()
+    job.status = "failed"
+    job.started_at = now
+    job.finished_at = now
+    job.failure_code = "invalid_payload"
+    job.failure_message = "Submission payload is invalid"
+    store = _store(
+        get_job=AsyncMock(return_value=job),
+        get_journal_counts=AsyncMock(return_value=(0, 1)),
+    )
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.get(
+            f"{EFI_PATH}/submissions/token-1", auth=("SDK", "password")
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "failed"
+    assert body["completed_operations"] == 0
+    assert body["failed_operations"] == 1
+    assert body["finished_at"] == int(now.timestamp())
+    assert body["failure_code"] == "invalid_payload"
+    assert body["failure_message"] == "Submission payload is invalid"
+
+
+def test_journal_full_page_returns_the_last_sequence(
+    api_client, auth_identity
+):
+    store = _store(
+        get_job=AsyncMock(return_value=_job()),
+        get_journal=AsyncMock(return_value=[_entry(1), _entry(2)]),
+    )
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.get(
+            f"{EFI_PATH}/submissions/token-1/journal",
+            params={"limit": 2},
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 200
+    assert response.json()["next_after"] == 2
+
+
+def test_journal_partial_page_returns_no_cursor(api_client, auth_identity):
+    store = _store(
+        get_job=AsyncMock(return_value=_job()),
+        get_journal=AsyncMock(return_value=[_entry(1), _entry(2)]),
+    )
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.get(
+            f"{EFI_PATH}/submissions/token-1/journal",
+            params={"limit": 5},
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 200
+    assert response.json()["next_after"] is None
+
+
+def test_journal_empty_page_returns_no_cursor(api_client, auth_identity):
+    store = _store(
+        get_job=AsyncMock(return_value=_job()),
+        get_journal=AsyncMock(return_value=[]),
+    )
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.get(
+            f"{EFI_PATH}/submissions/token-1/journal",
+            params={"limit": 2},
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 200
+    assert response.json()["entries"] == []
+    assert response.json()["next_after"] is None
+
+
+def test_journal_forwards_the_after_cursor(api_client, auth_identity):
+    store = _store(
+        get_job=AsyncMock(return_value=_job()),
+        get_journal=AsyncMock(return_value=[_entry(8)]),
+    )
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.get(
+            f"{EFI_PATH}/submissions/token-1/journal",
+            params={"after": 7, "limit": 2},
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 200
+    store.get_journal.assert_awaited_once_with("token-1", after=7, limit=2)
+
+
+def test_journal_limit_is_clamped_to_the_page_size(api_client, auth_identity):
+    entries = [_entry(sequence) for sequence in range(1, 6)]
+    store = _store(
+        get_job=AsyncMock(return_value=_job()),
+        get_journal=AsyncMock(return_value=entries),
+    )
+    with (
+        patch("app.routers.submissions.SubmissionStore", return_value=store),
+        patch.object(settings, "SUBMISSION_JOURNAL_PAGE_SIZE", 5),
+    ):
+        response = api_client.get(
+            f"{EFI_PATH}/submissions/token-1/journal",
+            params={"limit": 1000},
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 200
+    store.get_journal.assert_awaited_once_with("token-1", after=0, limit=5)
+    assert response.json()["next_after"] == 5
+
+
+def test_journal_entry_pins_failure_fields(api_client, auth_identity):
+    entry = _entry(1, outcome="failed")
+    entry.local_id = "w1"
+    entry.record_type = "WorkVariant"
+    entry.error_code = "dependency_unavailable"
+    entry.error_message = "Handle service is unavailable"
+    store = _store(
+        get_job=AsyncMock(return_value=_job()),
+        get_journal=AsyncMock(return_value=[entry]),
+    )
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.get(
+            f"{EFI_PATH}/submissions/token-1/journal",
+            params={"limit": 2},
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 200
+    body = response.json()["entries"][0]
+    assert set(body) == {
+        "sequence",
+        "outcome",
+        "action",
+        "pid",
+        "local_id",
+        "record_type",
+        "error_code",
+        "error_message",
+        "created_at",
+    }
+    assert body["outcome"] == "failed"
+    assert body["local_id"] == "w1"
+    assert body["record_type"] == "WorkVariant"
+    assert body["error_code"] == "dependency_unavailable"
+    assert body["error_message"] == "Handle service is unavailable"
+
+
+def test_create_does_not_persist_or_return_the_password(
+    api_client, auth_identity, service_credentials_ok
+):
+    store = _store()
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.post(
+            f"{EFI_PATH}/submissions",
+            json=_submission(),
+            auth=("SDK", "client-password"),
+        )
+
+    assert response.status_code == 202
+    assert "password" not in response.text
+    kwargs = store.create_queued_job.await_args.kwargs
+    assert "password" not in kwargs
+    assert kwargs["submitter_principal"] == "SDK"
+    assert kwargs["provider_handle"] == "21.11155/SDK"
