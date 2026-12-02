@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from .core.config import HandleConfigError, settings
 from .core.db import get_async_session_maker
 from .helpers.epic_client import create_service_client
+from .helpers.submission_notify import JobWaiter
 from .helpers.submission_payload import decode_payload
 from .helpers.submission_store import LeaseLost, SubmissionStore
 from .helpers.task_manager import (
@@ -312,40 +313,50 @@ async def _claim(worker_id: str) -> dict[str, Any] | None:
         }
 
 
+def _new_waiter() -> JobWaiter:
+    """Return the notification waiter used by the worker loop."""
+    return JobWaiter()
+
+
 async def run_worker() -> None:
     """Poll for and process one submission job at a time."""
     worker_id = _worker_id()
     log.info("Submission worker started: %s", worker_id)
     claim_failures = 0
-    while True:
-        try:
-            job = await _claim(worker_id)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            claim_failures += 1
-            delay = min(
-                settings.SUBMISSION_WORKER_POLL_SECONDS
-                * (2 ** min(claim_failures - 1, 5)),
-                settings.SUBMISSION_WORKER_RETRY_MAX_SECONDS,
-            )
-            log.exception(
-                "Failed to claim a submission; retrying in %ss", delay
-            )
-            await asyncio.sleep(delay)
-            continue
-        claim_failures = 0
-        if job is None:
-            await asyncio.sleep(settings.SUBMISSION_WORKER_POLL_SECONDS)
-            continue
-        loop = asyncio.get_running_loop()
-        try:
-            await asyncio.to_thread(_run_job, job, loop)
-        except Exception:
-            log.exception(
-                "Unexpected worker failure for submission %s",
-                job["token"],
-            )
+    waiter = _new_waiter()
+    try:
+        while True:
+            try:
+                job = await _claim(worker_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                claim_failures += 1
+                delay = min(
+                    settings.SUBMISSION_WORKER_POLL_SECONDS
+                    * (2 ** min(claim_failures - 1, 5)),
+                    settings.SUBMISSION_WORKER_RETRY_MAX_SECONDS,
+                )
+                log.exception(
+                    "Failed to claim a submission; retrying in %ss", delay
+                )
+                await asyncio.sleep(delay)
+                continue
+            claim_failures = 0
+            if job is None:
+                await waiter.wait(settings.SUBMISSION_WORKER_POLL_SECONDS)
+                continue
+            loop = asyncio.get_running_loop()
+            try:
+                await asyncio.to_thread(_run_job, job, loop)
+            except Exception:
+                log.exception(
+                    "Unexpected worker failure for submission %s",
+                    job["token"],
+                )
+    finally:
+        with contextlib.suppress(Exception):
+            await waiter.close()
 
 
 def main() -> None:

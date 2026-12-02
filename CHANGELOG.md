@@ -28,6 +28,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   count.
 - Local identifiers and source keys remain unchanged, so clients can
   map created PIDs back to submitted records.
+- The submission worker wakes as soon as a job is accepted, using a
+  PostgreSQL `LISTEN`/`NOTIFY` notification. Polling remains the
+  fallback when the listener is unavailable.
 
 ### Changed
 

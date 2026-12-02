@@ -296,3 +296,61 @@ def test_run_worker_backs_off_after_claim_failure(monkeypatch):
         asyncio.run(worker.run_worker())
 
     assert sleeps == [worker.settings.SUBMISSION_WORKER_POLL_SECONDS]
+
+
+class _Waiter:
+    def __init__(self):
+        self.waits = []
+        self.closed = False
+
+    async def wait(self, timeout):
+        self.waits.append(timeout)
+        return False
+
+    async def close(self):
+        self.closed = True
+
+
+def test_run_worker_waits_for_a_notification_when_idle(monkeypatch):
+    calls = []
+    waiter = _Waiter()
+
+    async def claim(worker_id):
+        calls.append(worker_id)
+        if len(calls) > 1:
+            raise asyncio.CancelledError
+        return None
+
+    monkeypatch.setattr(worker, "_claim", claim)
+    monkeypatch.setattr(worker, "_new_waiter", lambda: waiter)
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(worker.run_worker())
+
+    assert waiter.waits == [worker.settings.SUBMISSION_WORKER_POLL_SECONDS]
+    assert waiter.closed is True
+
+
+def test_run_worker_claims_again_without_waiting_after_a_job(monkeypatch):
+    calls = []
+    waiter = _Waiter()
+    ran = []
+
+    async def claim(worker_id):
+        calls.append(worker_id)
+        if len(calls) == 1:
+            return {"token": "token-1"}
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(worker, "_claim", claim)
+    monkeypatch.setattr(worker, "_new_waiter", lambda: waiter)
+    monkeypatch.setattr(
+        worker, "_run_job", lambda job, loop: ran.append(job["token"])
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(worker.run_worker())
+
+    assert ran == ["token-1"]
+    assert waiter.waits == []
+    assert waiter.closed is True
