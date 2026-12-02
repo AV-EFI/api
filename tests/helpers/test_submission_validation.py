@@ -1,5 +1,6 @@
 """Intake validation with the packaged AVefi validator."""
 
+from importlib.metadata import version
 from unittest.mock import patch
 
 from app.core.config import settings
@@ -77,7 +78,7 @@ def _cycle():
 def test_fingerprint_names_the_validator_and_schema():
     fingerprint = validation_fingerprint()
 
-    assert fingerprint["package"] == "0.6.0"
+    assert fingerprint["package"] == version("avefi_schema")
     assert fingerprint["version"] == "2.0"
     assert fingerprint["report_contract"] == "1.1"
     assert len(fingerprint["sha256"]) == 64
