@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, patch
 
-from httpx2 import BasicAuth
+from httpx2 import BasicAuth, Request, Response
+import pytest
 
 from app.helpers.epic_client import (
     EpicClient,
@@ -147,4 +148,24 @@ def test_create_generates_pid_when_none_is_supplied():
     assert pid.startswith("21.11155/")
     assert pid.endswith("-SUFFIX")
     put.assert_called_once_with(pid, record, preexisting=False)
+    client.close()
+
+
+def test_efi_from_response_rejects_a_non_kip_handle():
+    client = EpicClient(
+        profile={},
+        prefix="21.11155",
+        base_url="https://handles.example/",
+        auth=BasicAuth("request-user", "request-password"),
+    )
+    request = Request("GET", "https://handles.example/21.11155/PID")
+    response = Response(
+        200,
+        json=[{"parsed_data": "https://example.org/not-kip"}],
+        request=request,
+    )
+
+    with pytest.raises(ValueError):
+        client.efi_from_response(response)
+
     client.close()

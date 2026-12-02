@@ -156,6 +156,8 @@ def test_resolve_authenticates_derived_handle_and_returns_profile():
     assert identity.authentication_method == "basic"
     assert identity.provider_handle == "21.11155/SDK"
     assert identity.prefix == "21.11155"
+    assert not hasattr(identity, "password")
+    assert "client-password" not in repr(identity)
 
 
 @pytest.mark.parametrize("status_code", [401, 403])

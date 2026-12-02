@@ -59,6 +59,18 @@ def test_submission_job_constraints_and_indexes():
     assert "validation_fingerprint JSON" in ddl
 
 
+def test_submission_job_has_no_credential_columns():
+    columns = {column.name for column in SubmissionJob.__table__.columns}
+
+    assert not {
+        name
+        for name in columns
+        if any(
+            marker in name for marker in ("password", "secret", "credential")
+        )
+    }
+
+
 def test_submission_journal_constraints_and_error_fields():
     ddl = _table_ddl(SubmissionJournalEntry)
 
