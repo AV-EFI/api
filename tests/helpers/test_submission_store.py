@@ -12,6 +12,7 @@ from app.helpers.submission_store import (
     SubmissionStore,
     _assert_owner,
     _eligible_job_stmt,
+    _expired_terminal_jobs_stmt,
     _retry_delay,
     _stale_job_stmt,
 )
@@ -182,6 +183,97 @@ def test_stale_job_query_locks_expired_rows():
 
     assert "FOR UPDATE SKIP LOCKED" in sql
     assert "lease_expires_at <" in sql
+
+
+def test_expired_terminal_jobs_query_filters_status_and_cutoffs():
+    sql = _sql(
+        _expired_terminal_jobs_stmt(
+            succeeded_before=datetime.now(UTC),
+            failed_before=datetime.now(UTC),
+            batch_size=200,
+        )
+    )
+
+    assert sql.count("submission_jobs.status = ") == 2
+    assert sql.count("submission_jobs.finished_at <") == 2
+    assert "submission_jobs.finished_at IS NOT NULL" in sql
+    assert "ORDER BY submission_jobs.finished_at" in sql
+    assert "FOR UPDATE SKIP LOCKED" in sql
+    assert "LIMIT" in sql
+
+
+def test_delete_expired_terminal_jobs_batches_and_commits():
+    db = _db()
+    db.scalar = AsyncMock(return_value=True)
+    db.rollback = AsyncMock()
+    db.execute = AsyncMock(
+        side_effect=[
+            MagicMock(rowcount=2),
+            MagicMock(rowcount=0),
+        ]
+    )
+    store = SubmissionStore(db)
+
+    deleted = _run(
+        store.delete_expired_terminal_jobs(
+            succeeded_before=datetime.now(UTC),
+            failed_before=datetime.now(UTC),
+            batch_size=2,
+            max_batches=5,
+        )
+    )
+
+    assert deleted == 2
+    assert db.execute.await_count == 2
+    assert db.commit.await_count == 2
+    db.rollback.assert_not_awaited()
+
+
+def test_delete_expired_terminal_jobs_skips_when_lock_is_busy():
+    db = _db()
+    db.scalar = AsyncMock(return_value=False)
+    db.rollback = AsyncMock()
+    store = SubmissionStore(db)
+
+    deleted = _run(
+        store.delete_expired_terminal_jobs(
+            succeeded_before=datetime.now(UTC),
+            failed_before=datetime.now(UTC),
+            batch_size=200,
+            max_batches=5,
+        )
+    )
+
+    assert deleted == 0
+    db.execute.assert_not_awaited()
+    db.commit.assert_not_awaited()
+    db.rollback.assert_awaited_once()
+
+
+def test_delete_expired_terminal_jobs_respects_max_batches():
+    db = _db()
+    db.scalar = AsyncMock(return_value=True)
+    db.execute = AsyncMock(
+        side_effect=[
+            MagicMock(rowcount=2),
+            MagicMock(rowcount=2),
+            MagicMock(rowcount=2),
+        ]
+    )
+    store = SubmissionStore(db)
+
+    deleted = _run(
+        store.delete_expired_terminal_jobs(
+            succeeded_before=datetime.now(UTC),
+            failed_before=datetime.now(UTC),
+            batch_size=2,
+            max_batches=2,
+        )
+    )
+
+    assert deleted == 4
+    assert db.execute.await_count == 2
+    assert db.commit.await_count == 2
 
 
 def test_retry_delay_doubles_and_caps():

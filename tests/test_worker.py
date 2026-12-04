@@ -291,6 +291,7 @@ def test_run_worker_backs_off_after_claim_failure(monkeypatch):
 
     monkeypatch.setattr(worker, "_claim", claim)
     monkeypatch.setattr(worker.asyncio, "sleep", sleep)
+    monkeypatch.setattr(worker, "start_cleanup_task", lambda: None)
 
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(worker.run_worker())
@@ -323,6 +324,7 @@ def test_run_worker_waits_for_a_notification_when_idle(monkeypatch):
 
     monkeypatch.setattr(worker, "_claim", claim)
     monkeypatch.setattr(worker, "_new_waiter", lambda: waiter)
+    monkeypatch.setattr(worker, "start_cleanup_task", lambda: None)
 
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(worker.run_worker())
@@ -344,6 +346,7 @@ def test_run_worker_claims_again_without_waiting_after_a_job(monkeypatch):
 
     monkeypatch.setattr(worker, "_claim", claim)
     monkeypatch.setattr(worker, "_new_waiter", lambda: waiter)
+    monkeypatch.setattr(worker, "start_cleanup_task", lambda: None)
     monkeypatch.setattr(
         worker, "_run_job", lambda job, loop: ran.append(job["token"])
     )

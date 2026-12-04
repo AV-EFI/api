@@ -53,6 +53,11 @@ def test_submission_job_constraints_and_indexes():
     )
     assert "ix_submission_jobs_provider_queue" in index_ddl
     assert "ix_submission_jobs_status_next_attempt" in index_ddl
+    assert "ix_submission_jobs_terminal_finished" in index_ddl
+    assert (
+        "WHERE status IN ('succeeded', 'failed')"
+        in index_ddl["ix_submission_jobs_terminal_finished"]
+    )
     assert "record_count INTEGER" in ddl
     assert "payload_bytes INTEGER" in ddl
     assert "normalisation_count INTEGER DEFAULT 0 NOT NULL" in ddl
