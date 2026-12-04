@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 import logging
 import zlib
 
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +30,38 @@ class LeaseLost(Exception):
 def _provider_lock_key(provider_handle: str) -> int:
     """Return a stable PostgreSQL advisory lock key for a provider handle."""
     return zlib.crc32(provider_handle.encode("utf-8"))
+
+
+# Two-key advisory lock namespaced away from the provider lock keys above.
+_CLEANUP_LOCK_KEYS = (0x41564546, 0x434C4E50)
+
+
+def _expired_terminal_jobs_stmt(
+    *,
+    succeeded_before: datetime,
+    failed_before: datetime,
+    batch_size: int,
+):
+    """Return the next batch of terminal jobs past their retention cutoff."""
+    return (
+        select(SubmissionJob.token)
+        .where(
+            SubmissionJob.finished_at.is_not(None),
+            or_(
+                and_(
+                    SubmissionJob.status == "succeeded",
+                    SubmissionJob.finished_at < succeeded_before,
+                ),
+                and_(
+                    SubmissionJob.status == "failed",
+                    SubmissionJob.finished_at < failed_before,
+                ),
+            ),
+        )
+        .order_by(SubmissionJob.finished_at)
+        .limit(batch_size)
+        .with_for_update(skip_locked=True)
+    )
 
 
 class SubmissionStore:
@@ -428,6 +460,54 @@ class SubmissionStore:
             )
         await self.db.commit()
         return await self.get_pid_plan(token)
+
+    async def delete_expired_terminal_jobs(
+        self,
+        *,
+        succeeded_before: datetime,
+        failed_before: datetime,
+        batch_size: int,
+        max_batches: int,
+    ) -> int:
+        """Delete terminal jobs past their retention cutoff.
+
+        Journal entries and the PID plan are removed by the database
+        ``ON DELETE CASCADE`` constraints. Queued and running jobs are never
+        selected.
+        """
+        if batch_size <= 0 or max_batches <= 0:
+            return 0
+
+        total = 0
+        for _ in range(max_batches):
+            acquired = await self.db.scalar(
+                text("SELECT pg_try_advisory_xact_lock(:classid, :objid)"),
+                {
+                    "classid": _CLEANUP_LOCK_KEYS[0],
+                    "objid": _CLEANUP_LOCK_KEYS[1],
+                },
+            )
+            if not acquired:
+                await self.db.rollback()
+                break
+
+            result = await self.db.execute(
+                delete(SubmissionJob).where(
+                    SubmissionJob.token.in_(
+                        _expired_terminal_jobs_stmt(
+                            succeeded_before=succeeded_before,
+                            failed_before=failed_before,
+                            batch_size=batch_size,
+                        )
+                    )
+                )
+            )
+            deleted = result.rowcount or 0
+            await self.db.commit()
+            total += deleted
+            if deleted < batch_size:
+                break
+        return total
 
     async def _locked_job(self, token: str) -> SubmissionJob | None:
         stmt = (

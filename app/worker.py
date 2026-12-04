@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from .core.config import HandleConfigError, settings
 from .core.db import get_async_session_maker
 from .helpers.epic_client import create_service_client
+from .helpers.submission_cleanup import start_cleanup_task
 from .helpers.submission_notify import JobWaiter
 from .helpers.submission_payload import decode_payload
 from .helpers.submission_store import LeaseLost, SubmissionStore
@@ -324,6 +325,7 @@ async def run_worker() -> None:
     log.info("Submission worker started: %s", worker_id)
     claim_failures = 0
     waiter = _new_waiter()
+    cleanup_task = start_cleanup_task()
     try:
         while True:
             try:
@@ -355,6 +357,10 @@ async def run_worker() -> None:
                     job["token"],
                 )
     finally:
+        if cleanup_task is not None:
+            cleanup_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await cleanup_task
         with contextlib.suppress(Exception):
             await waiter.close()
 
