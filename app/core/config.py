@@ -68,6 +68,14 @@ class Settings(BaseSettings):
     SUBMISSION_WORKER_LEASE_SECONDS: int = 10 * 60
     SUBMISSION_WORKER_POLL_SECONDS: int = 2
 
+    # Submission retention settings
+    SUBMISSION_CLEANUP_ENABLED: bool = True
+    SUBMISSION_RETENTION_SUCCEEDED_SECONDS: int = 30 * 24 * 60 * 60
+    SUBMISSION_RETENTION_FAILED_SECONDS: int = 90 * 24 * 60 * 60
+    SUBMISSION_CLEANUP_INTERVAL_SECONDS: int = 60 * 60
+    SUBMISSION_CLEANUP_BATCH_SIZE: int = 200
+    SUBMISSION_CLEANUP_MAX_BATCHES_PER_RUN: int = 100
+
     model_config = ConfigDict(
         env_file=CONFIG_DIR / "config.ini",
     )

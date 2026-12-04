@@ -55,6 +55,12 @@ class SubmissionJob(Base):
             "status",
             "next_attempt_at",
         ),
+        Index(
+            "ix_submission_jobs_terminal_finished",
+            "status",
+            "finished_at",
+            postgresql_where=text("status IN ('succeeded', 'failed')"),
+        ),
     )
 
     token: Mapped[str] = mapped_column(String(36), primary_key=True)
