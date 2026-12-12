@@ -13,6 +13,21 @@ what matters for delivery.
 | `avefi:Manifestation` | A version of the work, e.g. a release or cut | the work with `is_manifestation_of` |
 | `avefi:Item` | A physical or digital copy you hold | the manifestation with `is_item_of` |
 
+A work with two manifestations and three items, as part of a series:
+
+```mermaid
+flowchart BT
+    I1["Item<br/>item-4711-1-a"] -- is_item_of --> M1["Manifestation<br/>manifestation-4711-1"]
+    I2["Item<br/>item-4711-1-b"] -- is_item_of --> M1
+    I3["Item<br/>item-4711-2-a"] -- is_item_of --> M2["Manifestation<br/>manifestation-4711-2"]
+    M1 -- is_manifestation_of --> W["WorkVariant (Analytic)<br/>work-4711"]
+    M2 -- is_manifestation_of --> W
+    W -. is_part_of .-> S["WorkVariant (Serial)<br/>series-12"]
+```
+
+The arrows are the references in the records: each record points to the
+one above it.
+
 Every manifestation needs a work and at least one item. A new work without
 a manifestation, or a new manifestation without an item, is rejected as a
 *dangling record* (`record.dangling`). This does not apply to records that

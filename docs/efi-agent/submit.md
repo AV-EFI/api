@@ -36,6 +36,31 @@ account.
 5. **Follow** each submission until the API has finished it, then copy the
    new and updated PIDs into the journal.
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as efi-agent
+    participant API as AVefi API
+    participant H as Handle system
+    A->>A: Read files and journal, check records, split into submissions
+    loop Each submission, up to 4 waiting at a time
+        A->>API: POST /rest/v1/submissions
+        alt Accepted
+            API-->>A: 202 with token
+        else Invalid records
+            API-->>A: 422 with diagnostics
+        else Queue of the institution full
+            API-->>A: 409, efi-agent waits and tries again
+        end
+    end
+    API->>H: Create or update PIDs (in the background)
+    loop Until succeeded or failed
+        A->>API: GET /rest/v1/submissions/{token}
+    end
+    A->>API: GET /rest/v1/submissions/{token}/journal
+    A->>A: Add PIDs to the journal, save the state file
+```
+
 Progress is written to the terminal:
 
 ```text
@@ -67,6 +92,24 @@ Run the **same command** again and it
 - collects the results of submissions the API was still working on,
 - sends submissions again that failed or were rejected,
 - skips submissions that already succeeded.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> queued: accepted (202)
+    [*] --> rejected: invalid (422)
+    queued --> running
+    running --> succeeded
+    running --> failed
+    note right of queued
+        Run ended early (--no-wait, interruption):
+        the next run asks for the status again
+        instead of sending the records again.
+    end note
+    succeeded --> [*]: skipped by the next run
+    failed --> [*]: sent again by the next run
+    rejected --> [*]: sent again by the next run
+```
 
 Submissions are recognised by their records as read from the input files.
 If you change records, the changed submissions are sent again.
