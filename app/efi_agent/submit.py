@@ -222,7 +222,9 @@ def submit(
         sys.exit(1)
     if not result.passed:
         log.error(
-            "%s invalid records, %s dependants; nothing submitted",
+            "The records failed the checks (%s diagnostics, %s invalid"
+            " records, %s dependants); nothing submitted",
+            len(result.diagnostics),
             result.invalid,
             result.dependants,
         )
