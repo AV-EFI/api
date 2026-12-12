@@ -29,5 +29,5 @@ logging_config = {
 }
 logging.config.dictConfig(logging_config)
 
-from . import move_out, push  # noqa: E402, F401
+from . import move_out, push, submit  # noqa: E402, F401
 from .cli import cli_main  # noqa: E402, F401

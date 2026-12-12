@@ -89,6 +89,41 @@ file similar to this:
 
 This is specified as part of the [AVefi schema][].
 
+### Submit records through the AVefi API
+
+`efi-agent submit` delivers records through the submission endpoints of
+this API (`/rest/v1/submissions`) instead of talking to the handle system
+directly. The data provider is taken from the account, so no profile is
+needed.
+
+```console
+$ export EFI_AGENT_API_URL=https://example.org/rest/v1
+$ export EFI_AGENT_USERNAME=21.11155/TIB   # handle of the data provider
+$ export EFI_AGENT_PASSWORD=...            # or leave unset to be asked
+$ efi-agent submit --journal pids.json records/*.json
+```
+
+What it does:
+
+- Checks all records with the same rules as the server (`avefi_validate`)
+  and stops before sending anything if a record is invalid.
+- Keeps records that reference each other by local identifiers in the same
+  submission and splits the rest into submissions of at most 2000 records
+  and 10 MiB (`--max-records`, `--max-bytes`).
+- Submits up to `--max-in-flight` submissions at a time, waits while the
+  provider's queue is full, and follows each job until it has finished.
+- Appends the PIDs from the job journals to the journal file. Its format
+  is the one `push` writes, so existing journals can be used. Records
+  whose local identifier already has a PID there are submitted as updates
+  of that PID, and references to them point to the PID.
+- Records each submission token in `JOURNAL.state.json` (`--state`).
+  Running the same command again collects results of unfinished jobs,
+  retries failed and rejected submissions and skips the ones that
+  succeeded. `--no-wait` only submits; a later run collects the results.
+
+`--dry-run DIR` checks and splits the records and writes the submissions
+to `DIR` without sending anything.
+
 [AVefi schema]: https://av-efi.github.io/av-efi-schema/
 
 

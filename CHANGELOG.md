@@ -22,6 +22,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `dependants`, `truncated`, the validator fingerprint, and capped
   diagnostics.
 - The validator/schema fingerprint is stored on accepted submission jobs.
+- `efi-agent submit` delivers records through the submission API: local
+  checks with `avefi_validate`, connected records kept in one submission,
+  submissions within the record and byte limits, queue-aware submitting,
+  status polling, PID journal compatible with `push`, and resumable runs.
 
 ### Changed
 

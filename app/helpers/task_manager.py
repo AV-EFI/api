@@ -567,30 +567,49 @@ class Handler:
             yield hashable_id(identifier)
 
     def iter_links(self):
-        if isinstance(self.record, efi.WorkVariant):
-            link_attributes = ("is_part_of", "is_variant_of")
-        elif isinstance(self.record, efi.Manifestation):
-            # Ignore has_item here and deal with that later
-            link_attributes = ("is_manifestation_of", "same_as")
-        elif isinstance(self.record, efi.Item):
-            link_attributes = (
-                "is_item_of",
-                "same_as",
-                "is_copy_of",
-                "is_derivative_of",
-            )
-        else:
-            raise ValueError(
-                f"Cannot handle {type(self.record)} (record={self.record})"
-            )
-        for attr_name in link_attributes:
-            attr = getattr(self.record, attr_name)
-            if attr is None:
-                attr = []
-            elif not isinstance(attr, list):
-                attr = [attr]
-            for identifier in attr:
-                yield (attr_name, hashable_id(identifier))
+        yield from iter_record_links(self.record)
+
+
+def iter_record_links(record):
+    """Yield ``(attribute, hashable id)`` for each reference in ``record``.
+
+    These are the references the scheduler orders its tasks by. The
+    efi-agent ``submit`` command uses the same list to keep connected
+    records in one submission.
+
+    Parameters
+    ----------
+    record : efi.MovingImageRecord
+        A WorkVariant, Manifestation or Item.
+
+    Raises
+    ------
+    ValueError
+        If ``record`` is none of the above.
+
+    """
+    if isinstance(record, efi.WorkVariant):
+        link_attributes = ("is_part_of", "is_variant_of")
+    elif isinstance(record, efi.Manifestation):
+        # Ignore has_item here and deal with that later
+        link_attributes = ("is_manifestation_of", "same_as")
+    elif isinstance(record, efi.Item):
+        link_attributes = (
+            "is_item_of",
+            "same_as",
+            "is_copy_of",
+            "is_derivative_of",
+        )
+    else:
+        raise ValueError(f"Cannot handle {type(record)} (record={record})")
+    for attr_name in link_attributes:
+        attr = getattr(record, attr_name)
+        if attr is None:
+            attr = []
+        elif not isinstance(attr, list):
+            attr = [attr]
+        for identifier in attr:
+            yield (attr_name, hashable_id(identifier))
 
 
 def hashable_id(identifier: efi.AuthorityResource):
