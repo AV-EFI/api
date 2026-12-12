@@ -89,6 +89,8 @@ file similar to this:
 
 This is specified as part of the [AVefi schema][].
 
+Full documentation for data providers: [docs/efi-agent](docs/efi-agent/README.md).
+
 ### Submit records through the AVefi API
 
 `efi-agent submit` delivers records through the submission endpoints of
