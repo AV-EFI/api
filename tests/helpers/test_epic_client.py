@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock, patch
 
+from avefi_schema import model_pydantic_v2 as efi
 from httpx2 import BasicAuth, Request, Response
 import pytest
 
@@ -7,7 +8,33 @@ from app.helpers.epic_client import (
     EpicClient,
     create_service_client,
     create_user_client,
+    described_by_issuer,
 )
+
+ISSUER_A = {
+    "has_issuer_id": "https://w3id.org/isil/DE-A",
+    "has_issuer_name": "Archiv A",
+}
+ISSUER_B = {
+    "has_issuer_id": "https://w3id.org/isil/DE-B",
+    "has_issuer_name": "Archiv B",
+}
+
+
+def _manifestation(described_by=None):
+    return efi.MovingImageRecordTypeAdapter.validate_python(
+        {
+            "category": "avefi:Manifestation",
+            "has_primary_title": {"type": "TitleProper", "has_name": "Test"},
+            "has_identifier": [
+                {"category": "avefi:LocalResource", "id": "m1"}
+            ],
+            "is_manifestation_of": [
+                {"category": "avefi:LocalResource", "id": "w1"}
+            ],
+            **({"described_by": described_by} if described_by else {}),
+        }
+    )
 
 
 def test_service_client_uses_credentials_for_prefix():
@@ -169,3 +196,31 @@ def test_efi_from_response_rejects_a_non_kip_handle():
         client.efi_from_response(response)
 
     client.close()
+
+
+def test_described_by_issuer_keeps_matching_issuer():
+    record = _manifestation({**ISSUER_A, "has_source_key": ["m1"]})
+
+    described_by = described_by_issuer(record, ISSUER_A)
+
+    assert described_by is record.described_by
+    assert described_by.has_source_key == ["m1"]
+
+
+def test_described_by_issuer_sets_missing_issuer():
+    record = _manifestation()
+
+    described_by = described_by_issuer(record, ISSUER_B)
+
+    assert described_by.has_issuer_id == ISSUER_B["has_issuer_id"]
+
+
+def test_described_by_issuer_refuses_other_issuer_with_value_error():
+    record = _manifestation({**ISSUER_A, "has_source_key": ["m1"]})
+
+    with pytest.raises(ValueError) as excinfo:
+        described_by_issuer(record, ISSUER_B)
+
+    message = str(excinfo.value)
+    assert "Issuer https://w3id.org/isil/DE-B may not attribute" in message
+    assert "to https://w3id.org/isil/DE-A" in message
