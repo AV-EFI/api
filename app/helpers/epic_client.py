@@ -242,8 +242,8 @@ def described_by_issuer(
             described_by = record.described_by
             if described_by.has_issuer_id != issuer["has_issuer_id"]:
                 raise ValueError(
-                    f"Issuer {issuer.has_issuer_id} may not attribute record"
-                    f" {described_by.has_source_key}"
+                    f"Issuer {issuer['has_issuer_id']} may not attribute"
+                    f" record {described_by.has_source_key}"
                     f" to {described_by.has_issuer_id}"
                 )
         else:
