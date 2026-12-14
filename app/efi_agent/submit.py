@@ -7,6 +7,7 @@ import os
 import pathlib
 import sys
 import time
+from urllib.parse import urlsplit
 
 import click
 
@@ -34,7 +35,35 @@ from .submission_client import (
 
 log = logging.getLogger(__name__)
 PASSWORD_ENV = "EFI_AGENT_PASSWORD"
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 MAX_REPORTED_DIAGNOSTICS = 20
+
+
+def check_api_url(url: str) -> None:
+    """Refuse API addresses that would send the password unencrypted.
+
+    Plain HTTP is accepted for local test servers only.
+
+    Raises
+    ------
+    click.BadParameter
+        The address does not use HTTPS or has no host.
+
+    """
+    parts = urlsplit(url)
+    if not parts.hostname:
+        raise click.BadParameter(
+            f"{url!r} is not a URL", param_hint="--api-url"
+        )
+    if parts.scheme == "https":
+        return
+    if parts.scheme == "http" and parts.hostname in LOCAL_HOSTS:
+        return
+    raise click.BadParameter(
+        f"{url!r} must start with https://, otherwise the password would be"
+        " sent unencrypted",
+        param_hint="--api-url",
+    )
 
 
 def _read_json(path: pathlib.Path, default):
@@ -119,7 +148,7 @@ def merge_journal(journal: list[dict], token: str, entries) -> int:
     "--api-url",
     envvar="EFI_AGENT_API_URL",
     help="Base URL of the API including the version, e.g."
-    " https://example.org/rest/v1 (env: EFI_AGENT_API_URL).",
+    " https://www.av-efi.net/rest/v1 (env: EFI_AGENT_API_URL).",
 )
 @click.option(
     "-u",
@@ -269,6 +298,7 @@ def submit(
 
     if not api_url or not username:
         raise click.UsageError("--api-url and --username are required")
+    check_api_url(api_url)
     password = os.environ.get(PASSWORD_ENV) or click.prompt(
         "Password", hide_input=True
     )

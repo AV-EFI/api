@@ -32,6 +32,7 @@ and deliver the rest.
 
 | Message | Cause | What to do |
 |---|---|---|
+| `… must start with https://, otherwise the password would be sent unencrypted` | `--api-url` or `EFI_AGENT_API_URL` uses `http://` | Use `https://testbed.av-efi.net/rest/v1` or `https://www.av-efi.net/rest/v1` |
 | `API rejected the credentials` | Wrong user name or password, or the handle is not enabled for submissions | Check `EFI_AGENT_USERNAME` (the handle, e.g. `21.11155/TIB`) and the password |
 | `API queue is full (Provider queue limit reached), waiting` | Your institution has 100 submissions or 500 MiB waiting at the API | Nothing; `submit` waits and continues |
 | `Submission N rejected: …` | The API found invalid records `submit` did not catch, e.g. because the API uses a newer version of the checks | Read the listed problems, fix them, run the same command again |

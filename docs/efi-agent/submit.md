@@ -18,9 +18,23 @@ $ efi-agent submit --journal tib-pids.json records/*.json
 
 The password cannot be given as an option, because options end up in the
 shell history and in the process list. If `EFI_AGENT_PASSWORD` is not set,
-`submit` asks for it. The AVefi team gives you the API address and the
-credentials; the data provider recorded with your PIDs is taken from the
-account.
+`submit` asks for it. The AVefi team gives you the credentials; the data
+provider recorded with your PIDs is taken from the account.
+
+There are two APIs:
+
+| API | Address for `--api-url` | Use |
+|---|---|---|
+| Test environment | `https://testbed.av-efi.net/rest/v1` | Try out a delivery before the real one |
+| Production | `https://www.av-efi.net/rest/v1` | Deliver records that are published in AVefi |
+
+The address must start with `https://`. `submit` refuses `http://`
+addresses, because the password would otherwise travel unencrypted; only a
+test server on your own computer (`localhost`) may use `http://`.
+
+Use a separate journal for each API. PIDs registered in the test
+environment are not valid in production, and a journal that mixes both
+would turn new records into updates of PIDs that do not exist there.
 
 ## What happens
 

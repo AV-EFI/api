@@ -71,18 +71,20 @@ input files and the journal are read and written relative to the checkout.
 ## Quick start
 
 ```console
-$ export EFI_AGENT_API_URL=https://<api-host>/rest/v1
+$ export EFI_AGENT_API_URL=https://testbed.av-efi.net/rest/v1
 $ export EFI_AGENT_USERNAME=21.11155/TIB
-$ efi-agent submit --journal tib-pids.json --dry-run preview/ records/*.json
-$ efi-agent submit --journal tib-pids.json records/*.json
+$ efi-agent submit --journal tib-pids-testbed.json --dry-run preview/ records/*.json
+$ efi-agent submit --journal tib-pids-testbed.json records/*.json
 Password:
 ```
 
-Ask the AVefi team for the API address and for the user name and password
-of your institution. The first command checks the records and shows how they
-would be split without sending anything. Keep `tib-pids.json`: it is the
-only record of which local identifier got which PID (see
-[The PID journal](journal.md)).
+Ask the AVefi team for the user name and password of your institution. The
+first command checks the records and shows how they would be split without
+sending anything; the second delivers them to the test environment. Once
+that works, deliver to production with
+`EFI_AGENT_API_URL=https://www.av-efi.net/rest/v1` and a journal of its own,
+e.g. `tib-pids.json`. Keep the journal: it is the only record of which
+local identifier got which PID (see [The PID journal](journal.md)).
 
 ## Checking records without efi-agent
 

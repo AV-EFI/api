@@ -2,6 +2,7 @@
 
 import json
 
+import click
 from click.testing import CliRunner
 import httpx2
 import pytest
@@ -11,7 +12,7 @@ from app.efi_agent import submit as submit_module
 from app.efi_agent.main import cli_main
 from app.efi_agent.packaging import connected_groups, pack
 from app.efi_agent.submission_client import SubmissionClient
-from app.efi_agent.submit import run_submissions
+from app.efi_agent.submit import check_api_url, run_submissions
 
 
 class FakeApi:
@@ -435,3 +436,46 @@ def test_cli_run_twice_sends_nothing_the_second_time(
     assert len(api.posts) == 1
     journal = json.loads((tmp_path / "pids.json").read_text())
     assert len(journal) == 6
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.av-efi.net/rest/v1",
+        "https://testbed.av-efi.net/rest/v1/",
+        "http://localhost:8000/rest/v1",
+        "http://127.0.0.1/rest/v1",
+    ],
+)
+def test_api_url_accepted(url):
+    check_api_url(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://www.av-efi.net/rest/v1",
+        "ftp://www.av-efi.net/rest/v1",
+        "www.av-efi.net/rest/v1",
+    ],
+)
+def test_api_url_refused(url):
+    with pytest.raises(click.BadParameter):
+        check_api_url(url)
+
+
+def test_cli_refuses_plain_http_before_asking_for_the_password(tmp_path):
+    source = _write(tmp_path, hierarchy(1))
+
+    result = CliRunner().invoke(
+        cli_main,
+        ["submit", "--journal", str(tmp_path / "pids.json"), source],
+        env={
+            "EFI_AGENT_API_URL": "http://www.av-efi.net/rest/v1",
+            "EFI_AGENT_USERNAME": "21.11155/TIB",
+        },
+    )
+
+    assert result.exit_code == 2
+    assert "https://" in result.output
+    assert "Password" not in result.output
