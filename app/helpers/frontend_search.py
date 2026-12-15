@@ -13,6 +13,8 @@ from ..schemas import frontend_search as sfs
 
 logger = logging.getLogger(__name__)
 AGGREGATION_LIMIT = 1000
+# Four-digit years from 1800 to 2099 standing alone in a search string
+YEAR_PATTERN = re.compile(r"(?<![\w-])(?:18|19|20)\d{2}(?![\w-])")
 
 
 class SearchAdapter:
@@ -26,14 +28,19 @@ class SearchAdapter:
     search_attributes = [
         {"field": "has_record.has_primary_title.has_name", "weight": 2},
         {"field": "has_record.has_alternative_title.has_name", "weight": 1},
-        {
-            "field": "parents.has_record.has_primary_title.has_name",
-            "weight": 1.5,
-        },
         {"field": "creators", "weight": 2.5},
         {"field": "subjects", "weight": 1},
         {"field": "years", "weight": 1},
         {"field": "production", "weight": 1},
+    ]
+
+    # Fields inside nested documents need a nested query of their own
+    nested_search_attributes = [
+        {
+            "path": "parents",
+            "field": "parents.has_record.has_primary_title.has_name",
+            "weight": 1.5,
+        },
     ]
 
     result_attributes = [
@@ -418,11 +425,20 @@ class SearchAdapter:
     def get_main_query_clause(self, query: str) -> dict:
         """Build query for search string against appropriate fields.
 
-        Build a multi_match query for the search string against title,
-        alternative title, directors, etc. In fact, wrap two
-        multi_match queries, one exact and one with fuzziness enabled,
-        in a should query, boosting exact matches for a better search
-        experience.
+        A document matches if the search string matches its own fields
+        exactly (``combined_fields``, all terms required), fuzzily
+        (``multi_match`` with fuzziness) or the titles of its parents
+        (nested ``parents``). Further clauses only influence the
+        ranking:
+
+        - the search string equals the primary title (ignoring case)
+          or occurs in it as a phrase,
+        - a four-digit year in the search string lies within
+          ``production_in_year``.
+
+        Years are taken out of the fuzzy part, so that "1960" does
+        not match "1965". A search string in double quotes is searched
+        as a phrase.
 
         Parameters
         ----------
@@ -435,45 +451,100 @@ class SearchAdapter:
             Value part of a bool query.
 
         """
-        base_options = {
-            "query": query,
-            "fields": self.query_fields,
-            "zero_terms_query": "all",
-        }
         if not query or (
             len(query) >= 2 and query[0] == '"' and query[-1] == '"'
         ):
-            if query:
-                query = query[1:-1]
-            query_list = [
-                {
-                    "multi_match": {
-                        **base_options,
-                        "type": "phrase",
+            phrase = query[1:-1] if query else query
+            return {
+                "minimum_should_match": 1,
+                "should": [
+                    {
+                        "multi_match": {
+                            "query": phrase,
+                            "fields": self.query_fields,
+                            "zero_terms_query": "all",
+                            "type": "phrase",
+                        }
                     }
+                ],
+            }
+
+        years = [int(y) for y in YEAR_PATTERN.findall(query)]
+        words = YEAR_PATTERN.sub(" ", query).split()
+        text = " ".join(words)
+        title_field = "has_record.has_primary_title.has_name"
+        match_clauses = [
+            {
+                "combined_fields": {
+                    "query": query,
+                    "fields": self.query_fields,
+                    "zero_terms_query": "all",
+                    "boost": 2,
+                    "operator": "and",
                 }
-            ]
-        else:
-            query_list = [
-                {
-                    "combined_fields": {
-                        **base_options,
-                        "boost": 2,
-                        "operator": "and",
-                    }
-                },
+            },
+        ]
+        if text:
+            match_clauses.append(
                 {
                     "multi_match": {
-                        **base_options,
+                        "query": text,
+                        "fields": self.query_fields,
                         "fuzziness": "AUTO",
-                        "minimum_should_match": "90%",
+                        "minimum_should_match": "3<80%",
                         "tie_breaker": 0.667,
                     }
-                },
-            ]
+                }
+            )
+            for nested_attr in self.nested_search_attributes:
+                match_clauses.append(
+                    {
+                        "nested": {
+                            "path": nested_attr["path"],
+                            "score_mode": "max",
+                            "query": {
+                                "match": {
+                                    nested_attr["field"]: {
+                                        "query": text,
+                                        "operator": "and",
+                                        "boost": nested_attr["weight"],
+                                    }
+                                }
+                            },
+                        }
+                    }
+                )
+        elif years:
+            match_clauses.extend(
+                {"term": {"production_in_year": year}} for year in years
+            )
+        ranking_clauses = [
+            {
+                "term": {
+                    f"{title_field}.keyword": {
+                        "value": query.strip(),
+                        "case_insensitive": True,
+                        "boost": 10,
+                    }
+                }
+            },
+            {"match_phrase": {title_field: {"query": query, "boost": 3}}},
+        ]
+        if text and years:
+            ranking_clauses.extend(
+                {"term": {"production_in_year": {"value": year, "boost": 3}}}
+                for year in years
+            )
         return {
-            "minimum_should_match": 1,
-            "should": query_list,
+            "must": [
+                {
+                    "bool": {
+                        "minimum_should_match": 1,
+                        "should": match_clauses,
+                    }
+                }
+            ],
+            "should": ranking_clauses,
         }
 
     def get_aggs_clause(
