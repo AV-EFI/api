@@ -91,7 +91,7 @@ ohne Elasticsearch testen, auch gegen den Goldstandard.
 ```mermaid
 flowchart LR
     W["Werk"] --> B["Kandidatensuche<br/>Titel + Jahr"]
-    B --> V{"Ausschluss?<br/>Teil/Ganzes, Geschwister,<br/>andere Teilnummer,<br/>widersprüchliche Kennung"}
+    B --> V{"Ausschluss?<br/>Teil/Ganzes, Geschwister,<br/>andere Teilnummer,<br/>widersprüchliche Kennung,<br/>Trailer gegen Film"}
     V -- ja --> N["kein Treffer"]
     V -- nein --> E["Belege sammeln<br/>Person, Land, Kennung"]
     E --> D{"Titel + Jahr +<br/>mind. ein Beleg?"}
@@ -132,6 +132,10 @@ flowchart LR
    Kennungen sind verschieden.
 4. Verschiedene Werkarten, die nicht zusammenpassen (`Serial` gegen
    `Analytic`).
+5. Nur eines der Werke ist ein Trailer (`has_form` enthält `Trailer`).
+   Das betrifft 49 der 265 Kandidatenpaare ohne Teil/Ganzes, etwa
+   „Lola rennt“ oder „Das Boot“: Die Deutsche Kinemathek führt Trailer als
+   eigene Werke mit dem Titel des Films.
 
 **Belege:**
 
