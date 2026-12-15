@@ -73,6 +73,24 @@ DENORMALISED_MAPPINGS = {
         },
     }
 }
+# Text in the search index is compared without regard to umlauts and
+# accents, so that "Muenchen", "Munchen" and "München" find the same
+# works. The nested index used for matching keeps the standard analyzer.
+DENORMALISED_SETTINGS = {
+    "analysis": {
+        "analyzer": {
+            "default": {
+                "type": "custom",
+                "tokenizer": "standard",
+                "filter": [
+                    "lowercase",
+                    "german_normalization",
+                    "asciifolding",
+                ],
+            }
+        }
+    }
+}
 AVEFI_PIPELINE = "avefi-pipeline"
 INGEST_PROCESSORS = [
     {
@@ -337,7 +355,9 @@ def full_reindex(source_idx, target_idx):
 def rebuild_denormalised_index():
     es_client.indices.delete(index=DENORMALISED_INDEX, ignore_unavailable=True)
     es_client.indices.create(
-        index=DENORMALISED_INDEX, mappings=DENORMALISED_MAPPINGS
+        index=DENORMALISED_INDEX,
+        mappings=DENORMALISED_MAPPINGS,
+        settings=DENORMALISED_SETTINGS,
     )
     full_reindex(NESTED_INDEX, DENORMALISED_INDEX)
 
