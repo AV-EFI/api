@@ -115,10 +115,35 @@ flowchart LR
 
 | Feld | Regel |
 |---|---|
-| Titel | Unicode NFKC, Kleinschreibung, Satzzeichen und Gedankenstriche entfernen, Leerraum zusammenfassen |
+| Titel | Unicode NFKC, Kleinschreibung, Satzzeichen und Gedankenstriche entfernen, Leerraum zusammenfassen; dazu die Regeln unten |
 | Personen | `Nachname, Vorname` und `Vorname Nachname` gleich behandeln; Komma und Leerraum am Rand entfernen |
 | Länder | gleiche Länder über eine Liste zusammenführen (z. B. BRD und Deutschland); Normdaten (GND/TGN) haben Vorrang |
 | Kennungen | `same_as` nach Normdatei (GND, Filmportal, EIDR …) und Kennung |
+
+Für den Titel kommen vier Regeln dazu. Sie stammen aus einem Versuch mit
+Titel-Embeddings (siehe [Warum keine Vektorsuche](#warum-keine-vektorsuche)):
+Die echten Dubletten, die nur dort auftauchten, waren fast alle
+Schreibvarianten.
+
+1. **Umlaute und Akzente vereinheitlichen:** `ß` → `ss`, `ä`/`ae` → `a`,
+   `ö`/`oe` → `o`, `ü`/`ue` → `u`, Akzente weglassen (wie
+   `german_normalization` und `asciifolding` in Elasticsearch). Beispiel:
+   „Schloß Vogelöd“ und „Schloss Vogelöd“.
+2. **Artikel am Anfang weglassen:** der, die, das, ein, eine, the, a, an,
+   le, la, les, il, el. Beispiel: „Stunde Null“ und „DIE STUNDE NULL“.
+3. **Haupttitel ohne Untertitel:** Steht der ganze Titel der einen Seite
+   vor `: `, ` - ` oder `. ` im Titel der anderen, ist das Paar ebenfalls
+   Kandidat. Beispiel: „Schloß Vogelöd“ und „Schloss Vogelöd - Die
+   Enthüllung eines Geheimnisses“. Das gilt nicht, wenn der Rest eine Teil-
+   oder Folgennummer enthält (Ausschluss 2), sonst passte „Das Boot“ wieder
+   zu „Das Boot – Teil 5“. Solche Paare brauchen einen starken Beleg, weil
+   so auch Serie und Folge zusammenkommen („Charité“ und „Charité:
+   Wundermittel“).
+4. **Kleine Schreibfehler:** Weichen die normalisierten Titel nur um einen
+   Buchstaben je langem Wort ab (ab sechs Buchstaben), ist das Paar
+   Kandidat, wenn die Jahre passen. Beispiele: „Badakshan“ und
+   „Badakhshan“, „Kalenderberechnen“ und „Kalenderberechnung“. Auch diese
+   Paare brauchen einen starken Beleg.
 
 ### Bewertung
 
@@ -126,8 +151,8 @@ flowchart LR
 
 1. Ein Werk ist über `is_part_of` Teil des anderen, oder beide haben
    denselben Elternteil (Geschwister).
-2. Die Titel unterscheiden sich nur in einer Teil- oder Folgennummer
-   („Teil 3“ / „Teil 5“, „Folge 2“).
+2. Die Titel unterscheiden sich in einer Teil- oder Folgennummer
+   („Teil 3“ / „Teil 5“, „Folge 2“), oder nur einer hat eine.
 3. Beide haben eine Kennung derselben Normdatei (z. B. Filmportal), und die
    Kennungen sind verschieden.
 4. Verschiedene Werkarten, die nicht zusammenpassen (`Serial` gegen
@@ -149,7 +174,8 @@ flowchart LR
 
 **Entscheidung:** Ein Paar ist ein Treffer, wenn
 
-- der normalisierte Titel übereinstimmt (Haupt- oder Alternativtitel),
+- der normalisierte Titel übereinstimmt (Haupt- oder Alternativtitel)
+  oder nach Regel 3 oder 4 passt; dann ist ein starker Beleg Pflicht,
 - die Jahre sich überschneiden oder bei einer Seite fehlen,
 - kein Ausschluss greift und
 - **mindestens ein starker Beleg** vorliegt oder **zwei mittlere**. Fehlt
@@ -168,6 +194,31 @@ gegen den Goldstandard eingestellt.
 - Die Grenze von zehn Treffern bleibt als Schutz: Ein Werk mit sehr vielen
   Kandidaten (häufige Titel wie „Interview“) wird gemeldet, nicht
   zusammengeführt.
+
+### Warum keine Vektorsuche
+
+Am 15.12. habe ich lokal getestet, ob ein Vektorvergleich der Titel
+zusätzliche Kandidaten bringt. Ein mehrsprachiges Modell
+(`paraphrase-multilingual-MiniLM-L12-v2`) hat die 20.391 Haupt- und
+Alternativtitel der 13.626 Werke eingebettet, gesucht wurden ähnliche
+Titel. Der Aufwand ist gering (gut 30 s für die Embeddings, 3 s für die
+Suche), der Nutzen auch:
+
+- Ab einer Ähnlichkeit von 0,85 entstehen 24.681 Paare, 24.413 davon
+  findet der heutige Matcher nicht. Von diesen scheitern 17.580 an den
+  Ausschlüssen oben, meist am Jahr.
+- Unter den Paaren mit deutlich anderem Wortlaut, die nach Jahr und Regie
+  plausibel aussehen (88 ab 0,80), sind nach Durchsicht nur etwa fünf echte
+  Dubletten. Der Rest sind Folgen und Teile einer Reihe, also genau die
+  Fälle, die das Matching vermeiden soll.
+- Die echten Zusatzfunde sind Schreibvarianten. Sie decken die Regeln 1 bis
+  4 oben ab.
+- Übersetzungen (deutsche und englische Titel der TIB) erreichen im Median
+  nur 0,81 und gehen im Rauschen unter. Nach den getrennten EIDR-Kennungen
+  sind es ohnehin eigene Werke.
+
+Vektoren kommen deshalb nicht ins Matching. Für eine thematische Suche
+(Paket 2c) kann das anders aussehen.
 
 ## Evaluierung
 
