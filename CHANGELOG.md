@@ -34,6 +34,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Pin `avefi-schema` to 0.8.0 (report contract 2.0, schema 3.0).
 - Scheduler ordering is derived from the validator's directed relations.
   Symmetric `same_as` and `is_copy_of` links are references only, and Item
   `same_as` is tracked so PIDs are rewritten without creating a dependency

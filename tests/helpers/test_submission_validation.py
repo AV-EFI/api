@@ -3,6 +3,8 @@
 from importlib.metadata import version
 from unittest.mock import patch
 
+from avefi_validate import REPORT_CONTRACT_VERSION, schema_fingerprint
+
 from app.core.config import settings
 from app.helpers.submission_payload import decode_payload
 from app.helpers.submission_validation import (
@@ -77,10 +79,11 @@ def _cycle():
 
 def test_fingerprint_names_the_validator_and_schema():
     fingerprint = validation_fingerprint()
+    schema = schema_fingerprint()
 
     assert fingerprint["package"] == version("avefi_schema")
-    assert fingerprint["version"] == "2.0"
-    assert fingerprint["report_contract"] == "1.1"
+    assert fingerprint["version"] == schema["version"]
+    assert fingerprint["report_contract"] == REPORT_CONTRACT_VERSION
     assert len(fingerprint["sha256"]) == 64
     assert validation_fingerprint() is fingerprint
 

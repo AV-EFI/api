@@ -473,7 +473,6 @@ def test_mutual_equivalence_is_accepted(
             },
             "has_identifier": [_local("m1")],
             "is_manifestation_of": [_local("w1")],
-            "same_as": [_local("m2")],
         },
         {
             "category": "avefi:Manifestation",
@@ -483,7 +482,6 @@ def test_mutual_equivalence_is_accepted(
             },
             "has_identifier": [_local("m2")],
             "is_manifestation_of": [_local("w1")],
-            "same_as": [_local("m1")],
         },
         {
             "category": "avefi:Item",
@@ -493,6 +491,7 @@ def test_mutual_equivalence_is_accepted(
             },
             "has_identifier": [_local("i1")],
             "is_item_of": _local("m1"),
+            "is_copy_of": [_local("i2")],
         },
         {
             "category": "avefi:Item",
@@ -502,6 +501,7 @@ def test_mutual_equivalence_is_accepted(
             },
             "has_identifier": [_local("i2")],
             "is_item_of": _local("m2"),
+            "is_copy_of": [_local("i1")],
         },
     ]
     with patch("app.routers.submissions.SubmissionStore", return_value=store):

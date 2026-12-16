@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 from avefi_schema import model_pydantic_v2 as efi
 from httpx2 import HTTPStatusError, Request, Response
+from pydantic import ValidationError
 import pytest
 
 from app.helpers.task_manager import (
@@ -250,6 +251,10 @@ def _local(identifier):
     return {"category": "avefi:LocalResource", "id": identifier}
 
 
+def _pid(identifier):
+    return {"category": "avefi:AVefiResource", "id": identifier}
+
+
 def _work(identifier, **links):
     document = {
         "category": "avefi:WorkVariant",
@@ -293,16 +298,23 @@ def _graph(*documents):
     return scheduler.prepare_dependency_graph()
 
 
-def test_mutual_same_as_is_not_an_ordering_edge():
+def test_same_as_external_identifier_is_not_an_ordering_edge():
     graph = _graph(
         _work("w1"),
-        _manifestation("m1", same_as=[_local("m2")]),
-        _manifestation("m2", same_as=[_local("m1")]),
+        _manifestation("m1", same_as=[_pid("21.11155/OTHER")]),
+        _manifestation("m2"),
         _item("i1", "m1"),
         _item("i2", "m2"),
     )
 
     assert list(graphlib.TopologicalSorter(graph).static_order())
+
+
+def test_same_as_cannot_reference_a_local_record():
+    with pytest.raises(ValidationError):
+        efi.MovingImageRecordTypeAdapter.validate_python(
+            _manifestation("m1", same_as=[_local("m2")])
+        )
 
 
 def test_mutual_is_copy_of_is_not_an_ordering_edge():
@@ -316,12 +328,12 @@ def test_mutual_is_copy_of_is_not_an_ordering_edge():
     assert list(graphlib.TopologicalSorter(graph).static_order())
 
 
-def test_mutual_item_same_as_is_not_an_ordering_edge():
+def test_item_same_as_external_identifier_is_not_an_ordering_edge():
     graph = _graph(
         _work("w1"),
         _manifestation("m1"),
-        _item("i1", same_as=[_local("i2")]),
-        _item("i2", same_as=[_local("i1")]),
+        _item("i1", same_as=[_pid("21.11155/OTHER")]),
+        _item("i2"),
     )
 
     assert list(graphlib.TopologicalSorter(graph).static_order())
@@ -340,7 +352,7 @@ def test_a_hierarchy_cycle_is_still_rejected():
 def test_item_same_as_is_tracked_as_a_reference():
     scheduler = Scheduler(client=MagicMock(), result_log=[])
     record = efi.MovingImageRecordTypeAdapter.validate_python(
-        _item("i1", same_as=[_local("i2")])
+        _item("i1", same_as=[_pid("21.11155/OTHER")])
     )
     handler = Handler(scheduler, record=record)
 

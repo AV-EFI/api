@@ -155,13 +155,13 @@ A rejected submission returns `422` with a flat envelope:
   "dependants": 1,
   "truncated": false,
   "validator": {
-    "package": "0.7.0",
+    "package": "0.8.0",
     "source": "package:avefi_schema/model.schema.json",
     "id": "https://www.av-efi.net/av-efi-schema/model",
-    "version": "2.0",
+    "version": "3.0",
     "metamodel_version": "1.12.0",
     "sha256": "...",
-    "report_contract": "1.1"
+    "report_contract": "2.0"
   },
   "diagnostics": [
     {
@@ -179,10 +179,10 @@ A rejected submission returns `422` with a flat envelope:
 }
 ```
 
-`invalid` is the number of invalid records, and `dependants` counts records
-that could not be checked because a dependency was invalid. `diagnostics` is
-capped by `SUBMISSION_VALIDATION_MAX_DIAGNOSTICS`; `truncated` reports whether
-findings were dropped.
+`invalid` is the number of records that failed their own checks, and
+`dependants` counts records removed only because a record they refer to was
+rejected. `diagnostics` is capped by `SUBMISSION_VALIDATION_MAX_DIAGNOSTICS`;
+`truncated` reports whether findings were dropped.
 
 Requests rejected before record validation use the same envelope with
 `invalid: 0`, `dependants: 0`, `truncated: false`, and empty `diagnostics`, so
