@@ -39,8 +39,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Symmetric `same_as` and `is_copy_of` links are references only, and Item
   `same_as` is tracked so PIDs are rewritten without creating a dependency
   cycle.
-- Accepted submission payloads are stored in normalised form.
-  `payload_digest` and `payload_bytes` now describe the stored payload.
+- Accepted submission payloads are stored in normalised form as canonical
+  UTF-8 JSON (compact, sorted keys, non-ASCII unescaped), so
+  `payload_digest` and `payload_bytes` describe the stored text.
 - Submission authentication distinguishes rejected credentials (`401`),
   dependency outages (`503`) and unexpected Handle failures (`500`)
   instead of reporting every non-credential failure as `503`.

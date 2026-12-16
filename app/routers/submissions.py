@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import settings
 from ..core.db import get_db
+from ..core.jsoncodec import dumpb
 from ..helpers.submission_auth import (
     InvalidSubmissionCredentials,
     SubmissionAuthUnavailable,
@@ -171,12 +172,7 @@ async def create_submission(
     if not result.passed:
         return JSONResponse(status_code=422, content=invalid_envelope(result))
 
-    stored_payload = json.dumps(
-        normalised.document,
-        ensure_ascii=False,
-        separators=(",", ":"),
-        sort_keys=True,
-    ).encode("utf-8")
+    stored_payload = dumpb(normalised.document)
 
     store = _store(db)
     token = str(uuid.uuid4())

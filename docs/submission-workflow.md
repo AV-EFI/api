@@ -107,8 +107,10 @@ Every accepted payload is normalised, even when the submitted document is
 already valid. Normalisation rewrites only values that fail a schema pattern
 and can be repaired unambiguously, for example `PT22M24S` to `PT00H22M24S`.
 
-The stored payload is the normalised document. `normalisation_count` records
-how many values changed, and `normalisations` lists them:
+The stored payload is the normalised document, serialised as canonical JSON:
+compact, sorted keys, and raw UTF-8 rather than escaped non-ASCII.
+`normalisation_count` records how many values changed, and `normalisations`
+lists them:
 
 ```json
 {

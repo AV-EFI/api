@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from .config import settings
+from .jsoncodec import dumps as json_dumps
 
 _engine = None
 _async_session_maker = None
@@ -16,7 +17,9 @@ def get_engine():
     global _engine
     if _engine is None:
         _engine = create_async_engine(
-            settings.DATABASE_URL, pool_pre_ping=True
+            settings.DATABASE_URL,
+            pool_pre_ping=True,
+            json_serializer=json_dumps,
         )
     return _engine
 
