@@ -141,9 +141,8 @@ Schreibvarianten.
    Wundermittel“).
 4. **Kleine Schreibfehler:** Weichen die normalisierten Titel nur um einen
    Buchstaben je langem Wort ab (ab sechs Buchstaben), ist das Paar
-   Kandidat, wenn die Jahre passen. Beispiele: „Badakshan“ und
-   „Badakhshan“, „Kalenderberechnen“ und „Kalenderberechnung“. Auch diese
-   Paare brauchen einen starken Beleg.
+   Kandidat, wenn die Jahre passen. Beispiel: „Badakshan“ und
+   „Badakhshan“. Auch diese Paare brauchen einen starken Beleg.
 
 ### Bewertung
 
