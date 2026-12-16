@@ -49,6 +49,12 @@ And start the server:
 $ docker compose -f docker-compose.dev.yml up -d
 ```
 
+### Submitting AVefi records
+
+See [docs/submission-workflow.md](docs/submission-workflow.md) for the
+submission API contract, status and journal endpoints, validation, and
+retention behaviour.
+
 ### Ingest AVefi compliant JSON records into PID system
 
 Again, the easiest way is to use docker-compose with the dedicated
