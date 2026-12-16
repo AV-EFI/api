@@ -80,7 +80,8 @@ uv run ruff check --fix
 uv run ruff format
 
 # Run pre-commit hooks
-pre-commit run --all-files
+uv run pre-commit install
+uv run pre-commit run --all-files
 ```
 
 ### Build & Package

@@ -108,8 +108,7 @@ This is specified as part of the [AVefi schema][].
 - In order to ensure coding style consistency, please also
   activate pre-commits as follows:
   ```console
-  $ pipx install pre-commit
-  $ pre-commit install
+  $ uv run pre-commit install
   ```
 - The project is ready for development.
 
