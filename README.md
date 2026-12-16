@@ -11,11 +11,13 @@ The backend code is under the `app` directory, while unit tests are under the `t
 only are put under the `dev` group. Please make sure to assign new dependencies to the proper group to reduce the
 package size in production.
 
-### GitLab CI
+### CI
 
-This project's pipeline runs tests only. Building and deployment are handled
-by the separate
-[`av-efi/api-deploy`](https://gitlab.gwdg.de/av-efi/api-deploy) repository.
+GitHub Actions runs the quality checks, the full test suite against
+PostgreSQL and a pull-request-only image build for `main` and pull
+requests. GitLab CI runs the same checks without the image build for
+pushes to every other branch. Gitleaks runs before the other jobs in
+both pipelines.
 
 ### Changelog
 

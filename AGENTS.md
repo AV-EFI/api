@@ -132,10 +132,13 @@ docker build -t avefi-api .
 - `pydantic-settings` >= 2.6.0 - Configuration
 - `authlib` >= 1.5.0 - OAuth2 integration
 
-### CI/CD Pipeline (GitLab)
-- **test:** Gitleaks, Ruff lint/check, Pytest
-- **trigger:** on `testbed`/`production` branch pushes, triggers the
-  `av-efi/api-deploy` pipeline which builds and deploys.
+### CI/CD Pipeline
+- **GitHub Actions** (`.github/workflows/main.yml`): gitleaks,
+  pre-commit hooks, pytest against PostgreSQL, and a pull-request
+  image build, for `main` and pull requests.
+- **GitLab CI** (`.gitlab-ci.yml`): the same checks without the image
+  build, for pushes to every branch except `main`; pushes to `testbed`
+  and `production` then trigger deployment.
 
 ## Commit Message Guidelines
 
@@ -246,4 +249,4 @@ Follow this pattern for commit messages:
 - **AVEFI Schema:** https://github.com/AV-EFI/av-efi-schema
 - **PID Documentation:** docs/pid-based-rights-management.md
 - **Pre-commit Hooks:** .pre-commit-config.yaml
-- **CI/CD Pipeline:** .gitlab-ci.yml
+- **CI/CD Pipelines:** .github/workflows/main.yml, .gitlab-ci.yml
