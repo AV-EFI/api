@@ -49,6 +49,7 @@ module-name = "app"
 minversion = "6.0"
 addopts = "-ra -q --strict-markers"
 testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
 markers = [
     "postgres: requires a live PostgreSQL database",
 ]
