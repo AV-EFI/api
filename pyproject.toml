@@ -8,7 +8,7 @@ authors = [
     { name = "Elias Oltmanns", email = "elias.oltmanns@gwdg.de" },
 ]
 readme = "README.md"
-requires-python = ">=3.11,<4"
+requires-python = ">=3.13,<4"
 dependencies = [
     "fastapi (>=0.110.0,<1.0.0)",
     "pydantic-settings (>=2.6.0,<3.0.0)",

@@ -36,7 +36,7 @@ ruff format:
   stage: test
   interruptible: true
   image:
-    name: ghcr.io/astral-sh/uv:0.13.7-python3.13-trixie-slim
+    name: ghcr.io/astral-sh/uv:0.13.7-python3.15-trixie-slim
   variables:
     UV_CACHE_DIR: "$CI_PROJECT_DIR/.uv-cache"
   cache:

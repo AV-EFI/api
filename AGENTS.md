@@ -5,7 +5,7 @@
 **AV-EFI API** - A Python-based REST API backend service for audiovisual entity-feature-integration, providing PID (Persistent Identifier) management, search functionality, authentication, and record matching capabilities.
 
 **Tech Stack:**
-- Language: Python 3.11+
+- Language: Python 3.13+
 - Framework: FastAPI with Uvicorn
 - Search: Elasticsearch 8.15+
 - Package Manager: `uv`

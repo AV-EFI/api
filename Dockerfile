@@ -1,4 +1,4 @@
-FROM docker.io/library/python:3.13-slim AS python-base
+FROM docker.io/library/python:3.15-slim AS python-base
 
 RUN apt-get update && apt-get -y upgrade
 
