@@ -16,7 +16,9 @@ def test_build_es_query_basic_search():
 
     query = process_search_request.build_es_query(request)
 
-    assert query["query"]["bool"]["should"] == [
+    match_group = query["query"]["bool"]["must"][0]["bool"]
+    assert match_group["minimum_should_match"] == 1
+    assert match_group["should"][:2] == [
         {
             "combined_fields": {
                 "query": "test query",
@@ -30,13 +32,25 @@ def test_build_es_query_basic_search():
             "multi_match": {
                 "query": "test query",
                 "fields": process_search_request.query_fields,
-                "zero_terms_query": "all",
                 "fuzziness": "AUTO",
-                "minimum_should_match": "90%",
+                "minimum_should_match": "3<80%",
                 "tie_breaker": 0.667,
             }
         },
     ]
+    # Titles of parents live in nested documents
+    parents_clause = match_group["should"][2]["nested"]
+    assert parents_clause["path"] == "parents"
+    assert not any(
+        field.startswith("parents.")
+        for field in process_search_request.query_fields
+    )
+    # Exact and phrase matches on the primary title only add to the score
+    ranking = query["query"]["bool"]["should"]
+    assert ranking[0]["term"][
+        "has_record.has_primary_title.has_name.keyword"
+    ] == {"value": "test query", "case_insensitive": True, "boost": 10}
+    assert "match_phrase" in ranking[1]
     assert query["size"] == 20
     assert query["from"] == 0
 
@@ -58,10 +72,8 @@ def test_build_es_query_with_facet_filters():
 
     query = process_search_request.build_es_query(request)
 
-    assert len(query["query"]["bool"]["should"]) == 2
-    assert list(query["query"]["bool"]["should"][0].keys()) == [
-        "combined_fields",
-    ]
+    match_group = query["query"]["bool"]["must"][0]["bool"]
+    assert list(match_group["should"][0].keys()) == ["combined_fields"]
     assert len(query["query"]["bool"]["filter"]) == 2
     assert query["query"]["bool"]["filter"][0] == {
         "terms": {"creators.keyword": ["Director 1"]},
@@ -95,6 +107,48 @@ def test_build_es_query_with_facet_filters():
     )
     assert "inner_hits" not in agg_nested_filter
     assert set(filtered_agg["aggs"]) == set(["handle_count", "items"])
+
+
+def _main_query(query_string):
+    request = SearchRequest(
+        indexName=settings.ES_INDEX, params={"query": query_string}
+    )
+    return process_search_request.build_es_query(request)["query"]["bool"]
+
+
+def test_build_es_query_takes_years_out_of_fuzzy_part():
+    bool_query = _main_query("Metropolis 1927")
+
+    match_group = bool_query["must"][0]["bool"]["should"]
+    assert match_group[0]["combined_fields"]["query"] == "Metropolis 1927"
+    assert match_group[1]["multi_match"]["query"] == "Metropolis"
+    assert {
+        "term": {"production_in_year": {"value": 1927, "boost": 3}}
+    } in bool_query["should"]
+
+
+def test_build_es_query_year_only():
+    bool_query = _main_query("1927")
+
+    match_group = bool_query["must"][0]["bool"]["should"]
+    assert {"term": {"production_in_year": 1927}} in match_group
+    assert not any("multi_match" in clause for clause in match_group)
+
+
+def test_build_es_query_keeps_year_ranges_as_text():
+    bool_query = _main_query("Tagebuch 1961-1966")
+
+    match_group = bool_query["must"][0]["bool"]["should"]
+    assert match_group[1]["multi_match"]["query"] == "Tagebuch 1961-1966"
+    assert not any("term" in clause for clause in bool_query["should"][2:])
+
+
+def test_build_es_query_quoted_phrase():
+    bool_query = _main_query('"Das Boot"')
+
+    clause = bool_query["should"][0]["multi_match"]
+    assert clause["type"] == "phrase"
+    assert clause["query"] == "Das Boot"
 
 
 def test_transform_hits():
