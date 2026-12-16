@@ -8,7 +8,6 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import settings
@@ -22,10 +21,10 @@ from ..helpers.submission_auth import (
     require_service_credentials,
     resolve_submission_identity,
 )
-from ..helpers.submission_payload import decode_payload, raw_record_count
+from ..helpers.submission_payload import raw_record_count
 from ..helpers.submission_store import QueueLimitReached, SubmissionStore
 from ..helpers.submission_validation import (
-    check_records,
+    check_submission,
     invalid_envelope,
     normalise_payload,
     rejection_envelope,
@@ -153,26 +152,13 @@ async def create_submission(
         )
 
     normalised = normalise_payload(data)
-
-    try:
-        records = decode_payload(normalised.document)
-    except ValidationError:
-        return JSONResponse(
-            status_code=422,
-            content=rejection_envelope("Invalid AVefi records"),
-        )
-
-    if len(records) > settings.SUBMISSION_MAX_RECORDS:
-        return JSONResponse(
-            status_code=422,
-            content=rejection_envelope("Record limit exceeded"),
-        )
-
-    result = await asyncio.to_thread(check_records, records)
-    if not result.passed:
-        return JSONResponse(status_code=422, content=invalid_envelope(result))
-
     stored_payload = dumpb(normalised.document)
+
+    check = await asyncio.to_thread(check_submission, stored_payload)
+    if not check.report.passed:
+        return JSONResponse(
+            status_code=422, content=invalid_envelope(check.report)
+        )
 
     store = _store(db)
     token = str(uuid.uuid4())
@@ -185,7 +171,7 @@ async def create_submission(
             issuer_profile=identity.profile,
             payload=normalised.document,
             payload_digest=hashlib.sha256(stored_payload).hexdigest(),
-            record_count=len(records),
+            record_count=len(check.records),
             normalisation_count=len(normalised.changes),
             validation_fingerprint=validation_fingerprint(),
             payload_bytes=len(stored_payload),

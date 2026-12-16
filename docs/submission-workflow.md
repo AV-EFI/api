@@ -94,7 +94,7 @@ Intake performs these steps in order:
 1. Check the body size.
 2. Check the raw record count before normalisation.
 3. Normalise the document.
-4. Decode and validate it with the packaged AVefi rules.
+4. Validate the normalised document with the packaged AVefi rules.
 5. Enforce the per-provider queue quota.
 6. Insert the job as `queued`, notify the worker, and commit.
 
@@ -106,6 +106,7 @@ normalisation or validation work.
 Every accepted payload is normalised, even when the submitted document is
 already valid. Normalisation rewrites only values that fail a schema pattern
 and can be repaired unambiguously, for example `PT22M24S` to `PT00H22M24S`.
+It never adds, removes, or reorders records.
 
 The stored payload is the normalised document, serialised as canonical JSON:
 compact, sorted keys, and raw UTF-8 rather than escaped non-ASCII.
@@ -186,11 +187,12 @@ A rejected submission returns `422` with a flat envelope:
 rejected. `diagnostics` is capped by `SUBMISSION_VALIDATION_MAX_DIAGNOSTICS`;
 `truncated` reports whether findings were dropped.
 
-Requests rejected before record validation use the same envelope with
-`invalid: 0`, `dependants: 0`, `truncated: false`, and empty `diagnostics`, so
-clients only need one error shape. Malformed JSON, a payload that cannot be
-decoded as AVefi records, and a record count above `SUBMISSION_MAX_RECORDS`
-each supply their own `detail` string.
+Requests rejected before validation use the same envelope with `invalid: 0`,
+`dependants: 0`, `truncated: false`, and empty `diagnostics`, so clients only
+need one error shape. Malformed JSON and a record count above
+`SUBMISSION_MAX_RECORDS` supply their own `detail` string. A record the loader
+cannot parse is reported in the validation envelope as a `record.unparseable`
+diagnostic, and the chunk is rejected as a whole.
 
 ### Read submission status
 

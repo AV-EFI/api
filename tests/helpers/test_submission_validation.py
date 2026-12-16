@@ -6,9 +6,11 @@ from unittest.mock import patch
 from avefi_validate import REPORT_CONTRACT_VERSION, schema_fingerprint
 
 from app.core.config import settings
+from app.core.jsoncodec import dumpb
 from app.helpers.submission_payload import decode_payload
 from app.helpers.submission_validation import (
     check_records,
+    check_submission,
     invalid_envelope,
     normalise_payload,
     rejection_envelope,
@@ -107,6 +109,34 @@ def test_normalise_payload_repairs_authority_identifiers():
     assert change.before == "https://www.wikidata.org/entity/Q42"
     assert change.after == "Q42"
     assert change.rule == "wikidata-id"
+
+
+def test_normalise_payload_preserves_record_count():
+    records = _hierarchy()
+    records[0]["same_as"] = [
+        {
+            "category": "avefi:WikidataResource",
+            "id": "https://www.wikidata.org/entity/Q42",
+        }
+    ]
+
+    result = normalise_payload(records)
+
+    assert len(result.document) == len(records)
+    assert len(result.changes) == 1
+    assert [
+        record["has_identifier"][0]["id"] for record in result.document
+    ] == ["w1", "m1", "i1"]
+
+
+def test_check_submission_reports_unparseable_record():
+    check = check_submission(dumpb([{"category": "avefi:WorkVariant"}]))
+
+    assert check.report.passed is False
+    assert check.report.initial == 1
+    assert check.records == []
+    codes = [str(diagnostic.code) for diagnostic in check.report.diagnostics]
+    assert codes == ["record.unparseable"]
 
 
 def test_a_complete_hierarchy_passes():

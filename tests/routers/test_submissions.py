@@ -254,6 +254,31 @@ def test_schema_invalid_returns_422(
     assert response.status_code == 422
 
 
+def test_unparseable_record_returns_report(
+    api_client, auth_identity, service_credentials_ok
+):
+    store = _store()
+    with patch("app.routers.submissions.SubmissionStore", return_value=store):
+        response = api_client.post(
+            f"{EFI_PATH}/submissions",
+            json=[{"category": "avefi:WorkVariant"}],
+            auth=("SDK", "password"),
+        )
+
+    assert response.status_code == 422
+    body = response.json()
+    assert body["detail"] == "Submission contains invalid AVefi records"
+    assert body["invalid"] == 0
+    assert body["dependants"] == 0
+    assert body["truncated"] is False
+    assert [diagnostic["code"] for diagnostic in body["diagnostics"]] == [
+        "record.unparseable"
+    ]
+    assert body["diagnostics"][0]["record"] == "item[0]"
+    assert body["diagnostics"][0]["params"]["index"] == 0
+    store.create_queued_job.assert_not_awaited()
+
+
 def test_record_count_limit_returns_422(
     api_client, auth_identity, service_credentials_ok
 ):
@@ -292,9 +317,9 @@ def test_record_count_limit_is_checked_before_normalisation(
             side_effect=AssertionError("normalised too early"),
         ) as normalise,
         patch(
-            "app.routers.submissions.decode_payload",
-            side_effect=AssertionError("decoded too early"),
-        ) as decode,
+            "app.routers.submissions.check_submission",
+            side_effect=AssertionError("validated too early"),
+        ) as check,
     ):
         response = api_client.post(
             f"{EFI_PATH}/submissions", json=records, auth=("SDK", "password")
@@ -303,7 +328,7 @@ def test_record_count_limit_is_checked_before_normalisation(
     assert response.status_code == 422
     assert response.json()["detail"] == "Record limit exceeded"
     normalise.assert_not_called()
-    decode.assert_not_called()
+    check.assert_not_called()
 
 
 def test_create_single_record_returns_202(

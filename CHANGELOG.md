@@ -45,3 +45,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Submission authentication distinguishes rejected credentials (`401`),
   dependency outages (`503`) and unexpected Handle failures (`500`)
   instead of reporting every non-credential failure as `503`.
+
+### Fixed
+
+- A submission containing a record the validator cannot parse now returns
+  the validation report (`record.unparseable`) instead of an empty envelope.
+  The normalised payload is stored only when every record passes.
