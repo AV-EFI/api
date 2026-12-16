@@ -1,36 +1,27 @@
+# Pushes to main are covered by GitHub Actions
+# (.github/workflows/main.yml); this pipeline runs on every other
+# branch.
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "main"
+
 stages:
+  - secrets
   - test
   - trigger
 
+# Runs before everything else; a leaked secret fails the pipeline
+# before any other job starts.
 gitleaks:
-  stage: test
+  stage: secrets
   image:
     name: ghcr.io/gitleaks/gitleaks:latest
     entrypoint: [""]
+  variables:
+    # Scan the whole history, not just the pushed commit.
+    GIT_DEPTH: "0"
   script:
     - gitleaks git --platform gitlab --verbose --redact
-
-.base_ruff:
-  stage: test
-  interruptible: true
-  image:
-    name: ghcr.io/astral-sh/ruff:0.15.0-alpine
-  before_script:
-    - cd $CI_PROJECT_DIR
-    - ruff --version
-
-ruff check:
-  extends: .base_ruff
-  script:
-    - ruff check --output-format=gitlab --output-file=code-quality-report.json
-  artifacts:
-    reports:
-      codequality: $CI_PROJECT_DIR/code-quality-report.json
-
-ruff format:
-  extends: .base_ruff
-  script:
-    - ruff format --diff
 
 .base_python:
   stage: test
@@ -49,6 +40,23 @@ ruff format:
     - apt-get update
     - apt-get install -y --no-install-recommends git
     - uv sync --locked --no-python-downloads
+
+quality-checks:
+  extends: .base_python
+  variables:
+    # The dedicated gitleaks job covers the scan; this hook needs Go.
+    SKIP: gitleaks
+    PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.pre-commit-cache"
+  cache:
+    key:
+      files:
+        - uv.lock
+        - .pre-commit-config.yaml
+    paths:
+      - .uv-cache
+      - .pre-commit-cache
+  script:
+    - uv run pre-commit run --all-files
 
 pytest:
   extends: .base_python
@@ -76,7 +84,6 @@ pytest-postgres:
     - uv run alembic check
     - uv run pytest
 
-# Tests only; deployment is handled by the separate `av-efi/api-deploy` repo.
 deploy-trigger:
   stage: trigger
   trigger:

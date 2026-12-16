@@ -46,6 +46,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   dependency outages (`503`) and unexpected Handle failures (`500`)
   instead of reporting every non-credential failure as `503`.
 - The minimum supported Python version is now 3.13.
+- GitHub Actions now runs the quality checks and tests for `main` and
+  pull requests, including a pull-request image build. GitLab CI runs
+  the same checks without the image build for pushes to other branches.
 
 ### Fixed
 
