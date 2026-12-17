@@ -79,10 +79,21 @@ uv run ruff check --fix
 # Format code
 uv run ruff format
 
-# Run pre-commit hooks
-uv run pre-commit install
+# Install hooks, including the gitleaks environment
+uv run pre-commit install --install-hooks
+
+# Run all hooks, including gitleaks
 uv run pre-commit run --all-files
+
+# Scan the full history for secrets (the hook only scans staged changes)
+docker run --rm -v "$PWD:/repo" \
+  ghcr.io/gitleaks/gitleaks:latest git --platform github -v /repo
 ```
+
+Never skip gitleaks in a local commit, neither with `SKIP` nor with
+`git commit --no-verify`. `SKIP` is only set in the CI `quality-checks`
+jobs, where the dedicated gitleaks job already scanned the full history
+and gates the pipeline.
 
 ### Build & Package
 ```bash

@@ -107,11 +107,13 @@ This is specified as part of the [AVefi schema][].
   effects.
 - Run `uv sync --no-python-downloads` initially, a simple `uv sync` is
   sufficient for subsequent updates.
-- In order to ensure coding style consistency, please also
-  activate pre-commits as follows:
+- In order to ensure coding style consistency and secret scanning, please
+  also activate pre-commits as follows:
   ```console
-  $ uv run pre-commit install
+  $ uv run pre-commit install --install-hooks
   ```
+  This runs gitleaks before every commit. Do not bypass it with
+  `git commit --no-verify` or skip hooks via `SKIP`.
 - The project is ready for development.
 
 Please note that the ruff code formatter fails to strictly comply with

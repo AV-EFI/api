@@ -58,8 +58,8 @@ jobs:
     permissions:
       contents: read
     env:
-      # The dedicated job above already scans history for secrets;
-      # skipping the hook also avoids installing its Go environment.
+      # The gitleaks job above scans full history and gates this job,
+      # so the duplicate hook is skipped here. Never set SKIP locally.
       SKIP: gitleaks
 
     steps:

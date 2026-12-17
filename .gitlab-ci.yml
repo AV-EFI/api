@@ -44,7 +44,8 @@ gitleaks:
 quality-checks:
   extends: .base_python
   variables:
-    # The dedicated gitleaks job covers the scan; this hook needs Go.
+    # The gitleaks stage scans full history and gates this job, so the
+    # duplicate hook is skipped here. Never set SKIP locally.
     SKIP: gitleaks
     PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.pre-commit-cache"
   cache:
