@@ -97,13 +97,19 @@ and gates the pipeline.
 
 ### Build & Package
 ```bash
-# Bump version
-uv version --bump
+# Bump version (a bump type is required)
+uv version --bump <major|minor|patch>
+
+# Release: bump, promote the changelog, commit and tag
+./release.sh <major|minor|patch>
 
 # Build Docker image locally (deployment images are built by the
 # av-efi/api-deploy CI via kaniko)
 docker build -t avefi-api .
 ```
+
+The release rules and the MAJOR/MINOR/PATCH definitions are in
+[docs/versioning.md](docs/versioning.md).
 
 ## Coding Standards
 

@@ -22,7 +22,8 @@ both pipelines.
 ### Changelog
 
 The changelog of this project is stored in the [CHANGELOG.md](CHANGELOG.md) file. Please make sure to keep it up-to-date
-with the development progress.
+with the development progress. The release rules are documented in the
+[versioning policy](docs/versioning.md).
 
 ## Usage
 
@@ -55,7 +56,15 @@ $ docker compose -f docker-compose.dev.yml up -d
 
 See [docs/submission-workflow.md](docs/submission-workflow.md) for the
 submission API contract, status and journal endpoints, validation, and
-retention behaviour.
+retention behaviour. `POST /rest/v1/submissions/validate` checks a chunk
+without queueing it and needs no credentials.
+
+### Service metadata
+
+`GET /rest/v1/version` reports the application version and, when the image
+was built with `APP_COMMIT` and `APP_BUILD_TIME`, the commit and build time.
+`GET /rest/v1/validation` reports the validator and schema fingerprint. Both
+are public. See the [versioning policy](docs/versioning.md).
 
 ### Ingest AVefi compliant JSON records into PID system
 

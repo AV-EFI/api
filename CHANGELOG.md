@@ -31,6 +31,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The submission worker wakes as soon as a job is accepted, using a
   PostgreSQL `LISTEN`/`NOTIFY` notification. Polling remains the
   fallback when the listener is unavailable.
+- Public endpoint `/rest/v1/version` reporting the application version
+  and, when the image is stamped, the commit and build time.
+- Public endpoint `/rest/v1/validation` reporting the validator and
+  schema fingerprint used for submission checks.
+- Public endpoint `/rest/v1/submissions/validate` performing the same
+  validation and normalisation as submission intake without queueing a
+  job, touching the database, or requiring credentials.
 
 ### Changed
 
@@ -49,6 +56,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - GitHub Actions now runs the quality checks and tests for `main` and
   pull requests, including a pull-request image build. GitLab CI runs
   the same checks without the image build for pushes to other branches.
+- The versioning policy is documented in `docs/versioning.md`, and the
+  release script now promotes the changelog, checks tag uniqueness, and
+  releases from the canonical remote.
+- The production image accepts `APP_COMMIT` and `APP_BUILD_TIME` build
+  arguments and records them as OCI labels.
 
 ### Fixed
 
