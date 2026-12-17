@@ -46,8 +46,16 @@ RUN uv sync --locked --no-dev
 # `production` image used for runtime
 FROM python-base AS production
 
-ENV FASTAPI_ENV=production
-ENV HTTP_PORT=8000
+# Optional build metadata, exposed by GET /rest/v1/version.
+ARG APP_COMMIT=""
+ARG APP_BUILD_TIME=""
+LABEL org.opencontainers.image.revision="$APP_COMMIT" \
+      org.opencontainers.image.created="$APP_BUILD_TIME"
+
+ENV FASTAPI_ENV=production \
+    HTTP_PORT=8000 \
+    APP_COMMIT="$APP_COMMIT" \
+    APP_BUILD_TIME="$APP_BUILD_TIME"
 
 # Copy the dependencies
 COPY --from=builder-base $PYSETUP_PATH $PYSETUP_PATH
