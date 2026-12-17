@@ -11,7 +11,10 @@ CONFIG_DIR = pathlib.Path("config")
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "EFI API"
+    APP_NAME: str = "AVefi API"
+    # Build metadata, stamped into the image at build time
+    APP_COMMIT: str | None = None
+    APP_BUILD_TIME: str | None = None
     # To be changed in local env
     SESSION_SECRET: str = "secret_for_session_cookies"
     # CSRF protection secret (defaults to SESSION_SECRET)

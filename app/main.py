@@ -14,7 +14,7 @@ from . import __version__
 from .core.config import settings
 from .core.db import engine
 from .helpers.auth import delete_expired_sessions
-from .routers import auth, health, matches, submissions
+from .routers import auth, health, matches, meta, submissions
 from .routers.frontend import search, view
 
 # from .routers.pid import create,update, pid
@@ -26,12 +26,16 @@ tags_metadata = [
     {
         "name": "Matching",
         "description": (
-            "Find film work by title, year, location, and director.",
+            "Find film work by title, year, location, and director."
         ),
     },
     {
         "name": "Frontend",
         "description": "Internal endpoints for AVefi frontend.",
+    },
+    {
+        "name": "Metadata",
+        "description": "Application and validator version information.",
     },
 ]
 
@@ -96,7 +100,7 @@ logging.config.dictConfig(LOGGING_CONFIG)
 log = logging.getLogger(__name__)
 
 api = FastAPI(
-    title="AV-EFI API",
+    title=settings.APP_NAME,
     description="This is the backend for the AV-EFI project.",
     version=__version__,
     openapi_tags=tags_metadata,
@@ -111,6 +115,7 @@ async def elastic_404_handler(
 
 
 api.include_router(health.router, tags=["Health"])
+api.include_router(meta.router, tags=["Metadata"])
 # api.include_router(create.router, prefix="/pid", tags=["PID"])
 # api.include_router(update.router, prefix="/pid", tags=["PID"])
 # api.include_router(pid.router, prefix="", tags=["PID"])
@@ -168,7 +173,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AV-EFI API",
+    title=settings.APP_NAME,
     description="This is the backend for the AV-EFI project.",
     version=__version__,
     docs_url=f"{EFI_ROOT}/docs",
