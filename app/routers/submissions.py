@@ -1,10 +1,12 @@
 import asyncio
+from dataclasses import dataclass
 import hashlib
 import json
 import logging
 from typing import Annotated
 import uuid
 
+from avefi_validate import FileCheck, NormalisationResult
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -31,12 +33,14 @@ from ..helpers.submission_validation import (
     validation_fingerprint,
 )
 from ..models.submission import SubmissionJob
+from ..schemas.meta import ValidationFingerprint
 from ..schemas.submissions import (
     SubmissionAccepted,
     SubmissionJournalEntry,
     SubmissionJournalPage,
     SubmissionNormalisation,
     SubmissionStatus,
+    SubmissionValidated,
 )
 
 log = logging.getLogger(__name__)
@@ -106,24 +110,23 @@ def _to_job_status(
     )
 
 
-@router.post(
-    "",
-    response_model=SubmissionAccepted,
-    status_code=202,
-    summary="Submit a chunk of AVefi records",
-)
-async def create_submission(
-    identity: Identity,
-    db: Session,
-    request: Request,
-):
-    try:
-        await asyncio.to_thread(require_service_credentials, identity.prefix)
-    except SubmissionAuthUnavailable:
-        raise HTTPException(
-            status_code=503, detail="Service Unavailable"
-        ) from None
+@dataclass(frozen=True)
+class PreparedSubmission:
+    """Normalised payload and validation outcome for one request."""
 
+    normalised: NormalisationResult
+    payload: bytes
+    check: FileCheck
+
+
+async def _prepare_submission(
+    request: Request,
+) -> PreparedSubmission | JSONResponse:
+    """Read, normalise and validate a submission body.
+
+    A JSON response is returned when the body is rejected; exceeding
+    the body limit raises ``413``.
+    """
     content_length = request.headers.get("content-length")
     if content_length is not None:
         try:
@@ -152,13 +155,44 @@ async def create_submission(
         )
 
     normalised = normalise_payload(data)
-    stored_payload = dumpb(normalised.document)
+    payload = dumpb(normalised.document)
 
-    check = await asyncio.to_thread(check_submission, stored_payload)
+    check = await asyncio.to_thread(check_submission, payload)
     if not check.report.passed:
         return JSONResponse(
             status_code=422, content=invalid_envelope(check.report)
         )
+
+    return PreparedSubmission(
+        normalised=normalised, payload=payload, check=check
+    )
+
+
+@router.post(
+    "",
+    response_model=SubmissionAccepted,
+    status_code=202,
+    summary="Submit a chunk of AVefi records",
+)
+async def create_submission(
+    identity: Identity,
+    db: Session,
+    request: Request,
+):
+    try:
+        await asyncio.to_thread(require_service_credentials, identity.prefix)
+    except SubmissionAuthUnavailable:
+        raise HTTPException(
+            status_code=503, detail="Service Unavailable"
+        ) from None
+
+    prepared = await _prepare_submission(request)
+    if isinstance(prepared, JSONResponse):
+        return prepared
+
+    normalised = prepared.normalised
+    stored_payload = prepared.payload
+    check = prepared.check
 
     store = _store(db)
     token = str(uuid.uuid4())
@@ -190,6 +224,29 @@ async def create_submission(
             SubmissionNormalisation(**change.to_dict())
             for change in normalised.changes
         ],
+    )
+
+
+@router.post(
+    "/validate",
+    response_model=SubmissionValidated,
+    summary="Validate AVefi records without queueing them",
+)
+async def validate_submission(request: Request):
+    """Run intake validation without enqueueing a job."""
+    prepared = await _prepare_submission(request)
+    if isinstance(prepared, JSONResponse):
+        return prepared
+
+    check = prepared.check
+    return SubmissionValidated(
+        record_count=len(check.records),
+        normalisation_count=len(prepared.normalised.changes),
+        normalisations=[
+            SubmissionNormalisation(**change.to_dict())
+            for change in prepared.normalised.changes
+        ],
+        validator=ValidationFingerprint(**validation_fingerprint()),
     )
 
 

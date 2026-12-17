@@ -13,6 +13,7 @@ maintainers. It describes the implemented behaviour, not a roadmap.
 - [Consumer guide](#consumer-guide)
   - [Authentication](#authentication)
   - [Create a submission](#create-a-submission)
+  - [Validate without queueing](#validate-without-queueing)
   - [Normalisation](#normalisation)
   - [Validation and rejected requests](#validation-and-rejected-requests)
   - [Read submission status](#read-submission-status)
@@ -36,7 +37,8 @@ maintainers. It describes the implemented behaviour, not a roadmap.
 
 ### Authentication
 
-All submission endpoints use HTTP Basic Auth.
+Create, status and journal endpoints use HTTP Basic Auth. The validation
+endpoint is public and needs no credentials.
 
 1. The username must match the `handle.keyword` of exactly one issuer record
    in the configured Elasticsearch primary index.
@@ -54,7 +56,7 @@ the submission. Possession of a token without matching credentials returns
 The server also requires configured worker credentials for the derived prefix
 before it accepts a submission. If those credentials are missing or incomplete,
 submission returns `503`. Status and journal reads do not depend on server-side
-worker credentials.
+worker credentials. Validation does not check them either.
 
 Expected failures map as follows:
 
@@ -101,6 +103,40 @@ Intake performs these steps in order:
 A body or record list that exceeds a hard limit is rejected before expensive
 normalisation or validation work.
 
+### Validate without queueing
+
+```http
+POST /rest/v1/submissions/validate
+Content-Type: application/json
+```
+
+The body is the same record object or array as a submission. The endpoint
+performs the same size checks, normalisation and AVefi validation, but it does
+not queue a job, does not touch PostgreSQL, and needs no credentials. A valid
+body returns `200`:
+
+```json
+{
+  "record_count": 3,
+  "normalisation_count": 0,
+  "normalisations": [],
+  "validator": {
+    "package": "0.8.0",
+    "source": "package:avefi_schema/model.schema.json",
+    "id": "https://www.av-efi.net/av-efi-schema/model",
+    "version": "3.0",
+    "metamodel_version": "1.12.0",
+    "sha256": "...",
+    "report_contract": "2.0"
+  }
+}
+```
+
+A rejected body returns `413` or `422` with the same envelopes as a rejected
+submission. `200` means the body passed. Use this
+endpoint to check a chunk before submitting it, or to inspect normalisations
+without creating a job.
+
 ### Normalisation
 
 Every accepted payload is normalised, even when the submitted document is
@@ -145,6 +181,10 @@ The rules cover:
 - the placeholder issuer;
 - Removed items without a PID;
 - directed reference cycles.
+
+The validator and schema identity is reported as `validator` in the envelopes
+below and is available separately from the public
+`GET /rest/v1/validation` endpoint.
 
 A chunk is accepted or rejected whole. There is no partial acceptance at
 intake, and the worker does not revalidate an accepted payload.
@@ -277,14 +317,15 @@ unknown token returns `404`; a token belonging to another principal returns
 
 | Code | Meaning |
 |---|---|
+| `200` | Validation-only request accepted the body |
 | `202` | Submission accepted and queued |
-| `401` | Missing/bad Basic Auth, unknown principal, invalid Handle credentials, or status request from a different principal |
+| `401` | Missing/bad Basic Auth, unknown principal, invalid Handle credentials, or status request from a different principal (create, status and journal only) |
 | `404` | Unknown or expired submission token |
 | `409` | Provider queue quota exceeded |
 | `413` | Request body exceeds `SUBMISSION_MAX_BODY_BYTES` |
 | `422` | Malformed JSON, invalid AVefi records, or record count above `SUBMISSION_MAX_RECORDS` |
 | `500` | Unexpected internal application failure |
-| `503` | Elasticsearch/Handle unavailable, duplicate or incomplete issuer data, or missing server credentials for the prefix |
+| `503` | Elasticsearch/Handle unavailable, duplicate or incomplete issuer data, or missing server credentials for the prefix (create only) |
 
 ### Limits, queueing, and chunking
 
@@ -516,6 +557,9 @@ commit real credentials.
 
 - Deploy the API and worker from the same image tag. An API rollout without a
   worker leaves accepted jobs queued until a worker starts.
+- `POST /rest/v1/submissions/validate` is unauthenticated and CPU-bound.
+  Rate-limit it at the reverse proxy; the endpoint keeps the body and record
+  limits but does no queueing or database work.
 - Run migrations before the application and worker start.
 - The worker needs the database network and outbound access to the Handle
   service.
@@ -576,6 +620,8 @@ not a cleanup candidate.
   and is never persisted or passed to the worker.
 - Jobs store the submitter principal but no credential columns.
 - Status reads require both a valid token and the matching principal.
+- Validation is public by design. It exposes the same schema fingerprint and
+  diagnostics as a rejected submission, but no job data or credentials.
 - Failure details returned to clients are sanitized. Raw stack traces, remote
   response bodies, access tokens, and credentials are not exposed.
 - Logs must not contain client passwords, server credentials, payloads, or

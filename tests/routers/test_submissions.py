@@ -898,3 +898,153 @@ def test_create_does_not_persist_or_return_the_password(
     assert "password" not in kwargs
     assert kwargs["submitter_principal"] == "SDK"
     assert kwargs["provider_handle"] == "21.11155/SDK"
+
+
+def test_validate_returns_report_without_queueing():
+    store = _store()
+    with (
+        patch(
+            "app.routers.submissions.SubmissionStore", return_value=store
+        ) as store_class,
+        patch(
+            "app.routers.submissions.require_service_credentials",
+            side_effect=AssertionError("validation checked credentials"),
+        ),
+    ):
+        response = client.post(
+            f"{EFI_PATH}/submissions/validate", json=_submission()
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {
+        "record_count",
+        "normalisation_count",
+        "normalisations",
+        "validator",
+    }
+    assert body["record_count"] == 3
+    assert body["normalisation_count"] == 0
+    assert body["normalisations"] == []
+    assert {
+        "package",
+        "version",
+        "sha256",
+        "report_contract",
+    } <= set(body["validator"])
+    store_class.assert_not_called()
+    store.create_queued_job.assert_not_awaited()
+
+
+def test_validate_reports_normalisations():
+    response = client.post(
+        f"{EFI_PATH}/submissions/validate",
+        json=_normalisation_submission(),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["normalisation_count"] == 1
+    assert body["normalisations"] == [
+        {
+            "record": "WorkVariant.w1",
+            "pointer": "/same_as/0/id",
+            "before": "https://www.wikidata.org/entity/Q42",
+            "after": "Q42",
+            "rule": "wikidata-id",
+        }
+    ]
+
+
+def test_validate_ignores_authorization_header():
+    with patch(
+        "app.routers.submissions.resolve_submission_identity",
+        side_effect=AssertionError("validation authenticated"),
+    ):
+        response = client.post(
+            f"{EFI_PATH}/submissions/validate",
+            json=_submission(),
+            auth=("nobody", "wrong"),
+        )
+
+    assert response.status_code == 200
+
+
+def test_validate_does_not_use_the_database():
+    async def _unexpected_db():
+        raise AssertionError("validation used the database")
+
+    api.dependency_overrides[get_db] = _unexpected_db
+    try:
+        response = client.post(
+            f"{EFI_PATH}/submissions/validate", json=_submission()
+        )
+    finally:
+        api.dependency_overrides.pop(get_db, None)
+
+    assert response.status_code == 200
+
+
+def test_validate_invalid_json_returns_422():
+    response = client.post(
+        f"{EFI_PATH}/submissions/validate",
+        content=b"not json",
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    body = response.json()
+    assert body["detail"] == "Invalid JSON"
+    assert body["invalid"] == 0
+    assert body["dependants"] == 0
+    assert body["truncated"] is False
+    assert body["diagnostics"] == []
+    assert {
+        "package",
+        "version",
+        "sha256",
+        "report_contract",
+    } <= set(body["validator"])
+
+
+def test_validate_schema_invalid_returns_422():
+    response = client.post(
+        f"{EFI_PATH}/submissions/validate", json=_invalid_record()
+    )
+
+    assert response.status_code == 422
+
+
+def test_validate_unparseable_record_returns_report():
+    response = client.post(
+        f"{EFI_PATH}/submissions/validate",
+        json=[{"category": "avefi:WorkVariant"}],
+    )
+
+    assert response.status_code == 422
+    body = response.json()
+    assert body["detail"] == "Submission contains invalid AVefi records"
+    assert [diagnostic["code"] for diagnostic in body["diagnostics"]] == [
+        "record.unparseable"
+    ]
+
+
+def test_validate_record_count_limit_returns_422():
+    with patch.object(settings, "SUBMISSION_MAX_RECORDS", 1):
+        response = client.post(
+            f"{EFI_PATH}/submissions/validate", json=_submission() * 2
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Record limit exceeded"
+
+
+def test_validate_oversized_body_returns_413():
+    with patch.object(settings, "SUBMISSION_MAX_BODY_BYTES", 100):
+        response = client.post(
+            f"{EFI_PATH}/submissions/validate",
+            content=b'{"x": "' + b"a" * 200 + b'"}',
+            headers={"content-type": "application/json"},
+        )
+
+    assert response.status_code == 413

@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+from .meta import ValidationFingerprint
+
 
 class SubmissionNormalisation(BaseModel):
     record: str | None = None
@@ -15,6 +17,13 @@ class SubmissionAccepted(BaseModel):
     status_url: str
     normalisation_count: int
     normalisations: list[SubmissionNormalisation] = Field(default_factory=list)
+
+
+class SubmissionValidated(BaseModel):
+    record_count: int
+    normalisation_count: int
+    normalisations: list[SubmissionNormalisation] = Field(default_factory=list)
+    validator: ValidationFingerprint
 
 
 class SubmissionStatus(BaseModel):
