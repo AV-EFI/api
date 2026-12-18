@@ -12,10 +12,15 @@ state its evidence:
 - title: ``title_equal`` (after normalisation rules 1 and 2),
   ``title_subtitle`` (rule 3), ``title_typo`` (rule 4)
 - exclusions: ``part_of``, ``siblings``, ``part_number``,
-  ``conflicting_id``, ``work_type``, ``trailer``, ``year``,
-  ``missing_evidence``
-- evidence: ``same_id``, ``director``, ``editor``, ``camera``,
-  ``country``
+  ``conflicting_id``, ``work_type``, ``trailer``, ``year`` (years do
+  not overlap or one is missing), ``missing_evidence`` (no common
+  director or no common place)
+- criteria: ``director`` (Director, Creator or Filmmaker), ``place``;
+  ``same_id`` is named as a reason but replaces neither
+
+Title, year, director and place are all required (metadata group,
+17.12.2026). Film editor and camera are built into some works to show
+that they do not count.
 
 A case lists the reasons that must appear; the assessment may give
 more. Where the real person does not matter, people carry placeholder
@@ -51,7 +56,7 @@ EXCLUSION_REASONS = {
     "year",
     "missing_evidence",
 }
-EVIDENCE_REASONS = {"same_id", "director", "editor", "camera", "country"}
+EVIDENCE_REASONS = {"same_id", "director", "place"}
 REASONS = TITLE_REASONS | EXCLUSION_REASONS | EVIDENCE_REASONS
 
 
@@ -73,6 +78,7 @@ def work(
     issuer="DK",
     date=None,
     directors=(),
+    director_type="Director",
     editors=(),
     camera=(),
     countries=(),
@@ -86,7 +92,7 @@ def work(
     activities = []
     if directors:
         activities.append(
-            _agents("avefi:DirectingActivity", "Director", directors)
+            _agents("avefi:DirectingActivity", director_type, directors)
         )
     if editors:
         activities.append(
@@ -166,21 +172,35 @@ CASES = [
             issuer="FMD",
             date="1979",
             directors=["Wolf, Konrad"],
+            countries=["Deutschland"],
         ),
-        work("01B", "Solo Sunny", date="1978/1980", directors=[WOLF]),
+        work(
+            "01B",
+            "Solo Sunny",
+            date="1978/1980",
+            directors=[WOLF],
+            countries=["Deutschland"],
+        ),
         match=True,
         reasons={"title_equal", "director"},
         note="Cross-institution duplicates differ mostly in case only.",
     ),
     case(
         "sharp-s-and-umlaut",
-        work("02A", "Schloß Vogelöd", date="1921", directors=[MURNAU]),
+        work(
+            "02A",
+            "Schloß Vogelöd",
+            date="1921",
+            directors=[MURNAU],
+            countries=["Deutschland"],
+        ),
         work(
             "02B",
             "Schloss Vogeloed",
             issuer="FMD",
             date="1921",
             directors=[MURNAU],
+            countries=["Deutschland"],
         ),
         match=True,
         reasons={"title_equal", "director"},
@@ -193,6 +213,7 @@ CASES = [
             "Rotation",
             date="1948/1949",
             directors=["Staudte, Wolfgang"],
+            countries=["Deutschland"],
         ),
         work(
             "03B",
@@ -200,6 +221,7 @@ CASES = [
             issuer="FMD",
             date="1949",
             directors=["Wolfgang Staudte"],
+            countries=["Deutschland"],
         ),
         match=True,
         reasons={"title_equal", "director"},
@@ -208,13 +230,20 @@ CASES = [
     # Rule 2: leading articles
     case(
         "leading-article",
-        work("04A", "Stunde Null", date="1976/1977", directors=[REITZ]),
+        work(
+            "04A",
+            "Stunde Null",
+            date="1976/1977",
+            directors=[REITZ],
+            countries=["Deutschland"],
+        ),
         work(
             "04B",
             "DIE STUNDE NULL",
             issuer="FMD",
             date="1977",
             directors=[REITZ],
+            countries=["Deutschland"],
         ),
         match=True,
         reasons={"title_equal", "director"},
@@ -222,13 +251,20 @@ CASES = [
     # Alternative titles count as well
     case(
         "alternative-title",
-        work("05A", "Der Seewolf", date="1971", directors=["Muster, Max"]),
+        work(
+            "05A",
+            "Der Seewolf",
+            date="1971",
+            directors=["Muster, Max"],
+            countries=["Deutschland"],
+        ),
         work(
             "05B",
             "Lupul Marilor",
             issuer="FMD",
             date="1971",
             directors=["Muster, Max"],
+            countries=["Deutschland"],
             alternative_titles=["Der Seewolf"],
         ),
         match=True,
@@ -237,13 +273,20 @@ CASES = [
     # Rule 3: title followed by a subtitle needs strong evidence
     case(
         "subtitle-with-director",
-        work("06A", "Schloß Vogelöd", date="1921", directors=[MURNAU]),
+        work(
+            "06A",
+            "Schloß Vogelöd",
+            date="1921",
+            directors=[MURNAU],
+            countries=["Deutschland"],
+        ),
         work(
             "06B",
             "Schloss Vogelöd - Die Enthüllung eines Geheimnisses",
             issuer="FMD",
             date="1921",
             directors=[MURNAU],
+            countries=["Deutschland"],
         ),
         match=True,
         reasons={"title_subtitle", "director"},
@@ -260,7 +303,7 @@ CASES = [
         ),
         match=False,
         reasons={"missing_evidence"},
-        note="A country is medium evidence; rule 3 asks for strong evidence.",
+        note="A common place without a director is not enough.",
     ),
     case(
         "series-and-episode",
@@ -291,6 +334,7 @@ CASES = [
             issuer="HDF",
             date="1963",
             directors=["Muster, Max"],
+            countries=["Deutschland"],
         ),
         work(
             "09B",
@@ -298,6 +342,7 @@ CASES = [
             issuer="TIB",
             date="1963",
             directors=["Muster, Max"],
+            countries=["Deutschland"],
         ),
         match=True,
         reasons={"title_typo", "director"},
@@ -463,8 +508,10 @@ CASES = [
                 )
             ],
         ),
-        match=True,
-        reasons={"title_equal", "same_id"},
+        match=False,
+        reasons={"missing_evidence"},
+        note="A shared identifier replaces neither director nor place "
+        "(open question 9 in docs/matching.md).",
     ),
     case(
         "no-evidence",
@@ -475,7 +522,7 @@ CASES = [
         note="Same title and year alone are not enough.",
     ),
     case(
-        "two-medium-pieces",
+        "film-editor-is-no-criterion",
         work(
             "20A",
             "Allrad e.V.",
@@ -491,11 +538,12 @@ CASES = [
             editors=["Muster, Max"],
             countries=["Deutschland"],
         ),
-        match=True,
-        reasons={"title_equal", "editor", "country"},
+        match=False,
+        reasons={"missing_evidence"},
+        note="Editor was dropped, FilmEditor is no criterion.",
     ),
     case(
-        "one-medium-piece",
+        "place-without-director",
         work("21A", "Allrad e.V.", date="1980", countries=["Deutschland"]),
         work(
             "21B",
@@ -508,7 +556,7 @@ CASES = [
         reasons={"missing_evidence"},
     ),
     case(
-        "year-missing-strong-and-medium",
+        "year-missing",
         work(
             "22A",
             "Amerikareise",
@@ -523,12 +571,12 @@ CASES = [
             directors=["Beispiel, Anna"],
             countries=["Deutschland"],
         ),
-        match=True,
-        reasons={"title_equal", "director", "country"},
-        note="Without a year on one side, two pieces incl. a strong one.",
+        match=False,
+        reasons={"year"},
+        note="Both sides need a year, even with director and place.",
     ),
     case(
-        "year-missing-strong-only",
+        "year-missing-without-place",
         work(
             "23A", "Amerikareise", issuer="HDF", directors=["Beispiel, Anna"]
         ),
@@ -539,7 +587,7 @@ CASES = [
             directors=["Beispiel, Anna"],
         ),
         match=False,
-        reasons={"missing_evidence"},
+        reasons={"year"},
     ),
     case(
         "year-one-apart",
@@ -548,6 +596,7 @@ CASES = [
             "Berlin - Ecke Schönhauser",
             date="1957",
             directors=["Klein, Gerhard"],
+            countries=["Deutschland"],
         ),
         work(
             "24B",
@@ -555,9 +604,93 @@ CASES = [
             issuer="FMD",
             date="1956",
             directors=["Klein, Gerhard"],
+            countries=["Deutschland"],
         ),
         match=True,
         reasons={"title_equal", "director"},
         note="A single year has a tolerance of one year.",
+    ),
+    # Direction: Creator and Filmmaker count as Director (17.12.2026)
+    case(
+        "creator-counts-as-director",
+        work(
+            "25A",
+            "Pilobolus",
+            issuer="TIB",
+            date="1963",
+            directors=["Beispiel, Anna"],
+            director_type="Creator",
+            countries=["Deutschland"],
+        ),
+        work(
+            "25B",
+            "PILOBOLUS",
+            issuer="FMD",
+            date="1963",
+            directors=["Beispiel, Anna"],
+            countries=["Deutschland"],
+        ),
+        match=True,
+        reasons={"title_equal", "director", "place"},
+        note="The TIB records direction as Creator almost always.",
+    ),
+    case(
+        "filmmaker-counts-as-director",
+        work(
+            "26A",
+            "Sommerfrische 1936",
+            date="1936",
+            directors=["Muster, Max"],
+            director_type="Filmmaker",
+            countries=["Deutschland"],
+        ),
+        work(
+            "26B",
+            "Sommerfrische 1936",
+            issuer="FMD",
+            date="1936",
+            directors=["Muster, Max"],
+            director_type="Creator",
+            countries=["Deutschland"],
+        ),
+        match=True,
+        reasons={"title_equal", "director", "place"},
+        note="Amateur films often name a filmmaker, not a director.",
+    ),
+    case(
+        "director-without-place",
+        work("27A", "Hausbau", issuer="HDF", date="1954", directors=[WOLF]),
+        work(
+            "27B",
+            "Hausbau",
+            issuer="FMD",
+            date="1954",
+            directors=[WOLF],
+            countries=["Deutschland"],
+        ),
+        match=False,
+        reasons={"missing_evidence"},
+        note="No alternative combinations: without a place no match.",
+    ),
+    case(
+        "camera-is-no-criterion",
+        work(
+            "28A",
+            "Hafenrundfahrt",
+            date="1960",
+            camera=["Muster, Max"],
+            countries=["Deutschland"],
+        ),
+        work(
+            "28B",
+            "HAFENRUNDFAHRT",
+            issuer="FMD",
+            date="1960",
+            camera=["Muster, Max"],
+            countries=["Deutschland"],
+        ),
+        match=False,
+        reasons={"missing_evidence"},
+        note="Title, year and camera are not enough (17.12.2026).",
     ),
 ]
