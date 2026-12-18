@@ -1,8 +1,9 @@
 # Matching von Filmwerken: Konzept
 
-> **Stand:** Entwurf zur Abstimmung (Paket 2a, Position 2a.1).
-> Nach der Freigabe wird diese Seite zur Dokumentation der umgesetzten
-> Kriterien.
+> **Stand:** Entwurf zur Abstimmung (Paket 2a, Position 2a.1), mit den
+> Antworten der Metadatengruppe vom 17.12.2026 (Fragen 1 bis 3 und 5 bis 7,
+> siehe [Offene Fragen](#offene-fragen)). Nach der Freigabe wird diese Seite
+> zur Dokumentation der umgesetzten Kriterien.
 
 Das Matching sucht Werke (`avefi:WorkVariant`), die denselben Film
 beschreiben, meist aus verschiedenen Einrichtungen. Die gefundenen Paare
@@ -60,6 +61,12 @@ fehlenden Daten als in den Kriterien:
 - **Alternativtitel** des gesuchten Werks werden nicht verwendet (im Code
   auskommentiert).
 
+Zählt man `Creator` und `Filmmaker` als Regie, wie die Metadatengruppe am
+17.12.2026 beschlossen hat, und lässt `Editor` weg, steigt der Anteil mit
+allen drei Angaben von 30,3 % auf **44,6 %** (TIB von 8,0 % auf 43,5 %; DK
+und FMD unverändert). Die HDF bleibt bei 0 %, weil ihr der Produktionsort
+fehlt (gezählt mit `abdeckung.py` auf demselben Snapshot).
+
 ### Was er findet
 
 Ein vollständiger Lauf über den Snapshot findet 333 Kandidatenpaare zu 383
@@ -93,11 +100,18 @@ flowchart LR
     W["Werk"] --> B["Kandidatensuche<br/>Titel + Jahr"]
     B --> V{"Ausschluss?<br/>Teil/Ganzes, Geschwister,<br/>andere Teilnummer,<br/>widersprüchliche Kennung,<br/>Trailer gegen Film"}
     V -- ja --> N["kein Treffer"]
-    V -- nein --> E["Belege sammeln<br/>Person, Land, Kennung"]
-    E --> D{"Titel + Jahr +<br/>mind. ein Beleg?"}
+    V -- nein --> E["Kriterien prüfen<br/>Regie, Ort"]
+    E --> D{"Titel + Jahr +<br/>Regie + Ort?"}
     D -- ja --> T["Treffer mit Begründung"]
     D -- nein --> N
 ```
+
+Die Kriterien bleiben dieselben wie heute: Titel, Jahr, Regie und Ort.
+Alternative Kombinationen (etwa Titel, Jahr und Kamera) gibt es vorerst
+nicht (Metadatengruppe, 17.12.2026). Was sich ändert, ist, **wie** die
+Kriterien verglichen werden: ganzer Titel statt Phrase, Regie einschließlich
+`Creator` und `Filmmaker`, Orte über Äquivalenzlisten, dazu feste
+Ausschlüsse.
 
 ### Kandidatensuche (Blocking)
 
@@ -106,10 +120,13 @@ flowchart LR
   der **ganze normalisierte Titel**, nicht eine Phrase darin. So passt
   „Das Boot“ nicht mehr zu „Das Boot – Teil 5“.
 - **Jahr:** wie bisher über `year_range_from_dtf` mit Toleranz (`~` ± 1,
-  `?` ± 5, Einzeljahr ± 1). Hat eine Seite kein Jahr, bleibt sie Kandidat,
-  braucht in der Bewertung aber mehr Belege.
-- Ort und Person sind **keine** Bedingung mehr für die Suche. Sie zählen in
-  der Bewertung.
+  `?` ± 5, Einzeljahr ± 1). Beide Seiten brauchen ein Jahr.
+- Ort und Person sind **keine** Bedingung mehr für die Suche, sondern
+  werden in der Bewertung geprüft. So kann jeder Treffer sagen, woran er
+  hängt, und jede Ablehnung, was gefehlt hat.
+- **Entfernte Exemplare:** Werke, deren Exemplare alle `Removed` sind,
+  werden mitverglichen, weil ihnen später neue Exemplare zugeordnet werden
+  können (Metadatengruppe, 17.12.2026).
 
 ### Normalisierung
 
@@ -117,7 +134,7 @@ flowchart LR
 |---|---|
 | Titel | Unicode NFKC, Kleinschreibung, Satzzeichen und Gedankenstriche entfernen, Leerraum zusammenfassen; dazu die Regeln unten |
 | Personen | `Nachname, Vorname` und `Vorname Nachname` gleich behandeln; Komma und Leerraum am Rand entfernen |
-| Länder | gleiche Länder über eine Liste zusammenführen (z. B. BRD und Deutschland); Normdaten (GND/TGN) haben Vorrang |
+| Orte | gleicher Name nach Normalisierung, gleiche Normdatenkennung (GND, TGN, Wikidata) oder gleich nach einer Äquivalenzliste aus einer vertrauenswürdigen Quelle; siehe unten |
 | Kennungen | `same_as` nach Normdatei (GND, Filmportal, EIDR …) und Kennung |
 
 Für den Titel kommen vier Regeln dazu. Sie stammen aus einem Versuch mit
@@ -136,13 +153,27 @@ Schreibvarianten.
    Kandidat. Beispiel: „Schloß Vogelöd“ und „Schloss Vogelöd - Die
    Enthüllung eines Geheimnisses“. Das gilt nicht, wenn der Rest eine Teil-
    oder Folgennummer enthält (Ausschluss 2), sonst passte „Das Boot“ wieder
-   zu „Das Boot – Teil 5“. Solche Paare brauchen einen starken Beleg, weil
-   so auch Serie und Folge zusammenkommen („Charité“ und „Charité:
-   Wundermittel“).
+   zu „Das Boot – Teil 5“. Vorsicht ist geboten, weil so auch Serie und
+   Folge zusammenkommen („Charité“ und „Charité: Wundermittel“); dort
+   greift Ausschluss 4.
 4. **Kleine Schreibfehler:** Weichen die normalisierten Titel nur um einen
    Buchstaben je langem Wort ab (ab sechs Buchstaben), ist das Paar
    Kandidat, wenn die Jahre passen. Beispiel: „Badakshan“ und
-   „Badakhshan“. Auch diese Paare brauchen einen starken Beleg.
+   „Badakhshan“.
+
+**Orte.** Die Metadatengruppe hat am 17.12.2026 keine abschließende Regel
+festgelegt. Als erster Ansatz werden **Äquivalenzlisten aus
+vertrauenswürdigen Quellen** erprobt. Dabei gilt:
+
+- Historische Bezeichnungen (Deutsches Reich, BRD, DDR, Deutschland) werden
+  nicht pauschal gleichgesetzt. Die Liste sagt, was gleich ist, nicht eine
+  Annahme im Code.
+- Unterschiedlich genaue Angaben (Stadt gegen Land) gelten vorerst **nicht**
+  als Übereinstimmung. Gerade Amateurfilme mit lokalem Bezug würden sonst zu
+  leicht zusammengeführt.
+- Ob GND, TGN und Wikidata Ortstypen und Zugehörigkeit (Stadt liegt in Land)
+  zuverlässig liefern, wird mit dem Snapshot geprüft und hier
+  nachgetragen.
 
 ### Bewertung
 
@@ -150,6 +181,13 @@ Schreibvarianten.
 
 1. Ein Werk ist über `is_part_of` Teil des anderen, oder beide haben
    denselben Elternteil (Geschwister).
+
+   Die besondere Behandlung von Serien, Teil/Ganzes und Sprachfassungen
+   liegt laut Metadatengruppe (17.12.2026) vorerst außerhalb der
+   Weiterentwicklung. Wir lesen das so: Das Matching verknüpft solche Werke
+   nicht als Teil oder Fassung, meldet sie aber auch nicht als Dubletten.
+   Deshalb bleiben die Ausschlüsse 1 und 2. Diese Lesart ist zur
+   Bestätigung offen (Frage 8).
 2. Die Titel unterscheiden sich in einer Teil- oder Folgennummer
    („Teil 3“ / „Teil 5“, „Folge 2“), oder nur einer hat eine.
 3. Beide haben eine Kennung derselben Normdatei (z. B. Filmportal), und die
@@ -161,35 +199,47 @@ Schreibvarianten.
    „Lola rennt“ oder „Das Boot“: Die Deutsche Kinemathek führt Trailer als
    eigene Werke mit dem Titel des Films.
 
-**Belege:**
+**Kriterien:**
 
-| Beleg | Bedeutung |
+| Kriterium | Regel |
 |---|---|
-| gleiche externe Kennung am Werk (`same_as`) | stark: allein ausreichend zusammen mit dem Titel |
-| gleiche Person in Regie (`DirectingActivity`: `Director`, `Creator`) | stark |
-| gleiche Person in Schnitt (`FilmEditor`) oder Kamera | mittel; zählt, wenn keine Regie angegeben ist |
-| gleiches Produktionsland | mittel |
+| Regie | gleiche Person in `DirectingActivity` mit dem Typ `Director`, `Creator` oder `Filmmaker`; alle drei gelten als Regie (Metadatengruppe, 17.12.2026) |
+| Ort | gleicher Ort im `ProductionEvent` nach den Regeln unter [Normalisierung](#normalisierung) |
 | Personen per Normdaten (GND, Filmportal) gleich | wie gleicher Name, aber eindeutiger |
+
+`Editor` (Redaktion) zählt nicht mehr; er stammt aus einer älteren
+Matching-Logik und wird durch `Creator` ersetzt. Schnitt (`FilmEditor`) und
+Kamera sind kein Kriterium.
+
+Eine **gleiche externe Kennung** am Werk (`same_as`, etwa Filmportal) wird
+im Treffer als Begründung genannt, ersetzt aber weder Regie noch Ort. Ob sie
+das tun soll, ist offen (Frage 9). Zwischen Einrichtungen kommt sie im
+Snapshot bisher nicht vor.
 
 **Entscheidung:** Ein Paar ist ein Treffer, wenn
 
 - der normalisierte Titel übereinstimmt (Haupt- oder Alternativtitel)
-  oder nach Regel 3 oder 4 passt; dann ist ein starker Beleg Pflicht,
-- die Jahre sich überschneiden oder bei einer Seite fehlen,
-- kein Ausschluss greift und
-- **mindestens ein starker Beleg** vorliegt oder **zwei mittlere**. Fehlt
-  auf einer Seite das Jahr, sind zwei Belege nötig, darunter ein starker.
+  oder nach Regel 3 oder 4 passt,
+- beide ein Jahr haben und die Jahre sich überschneiden,
+- eine Person der Regie auf beiden Seiten vorkommt,
+- der Ort übereinstimmt und
+- kein Ausschluss greift.
 
-Jeder Treffer nennt die Belege, auf denen er beruht. Das erleichtert die
-Prüfung im Merge und die Fehlersuche.
+Jeder Treffer nennt, worauf er beruht, jede Ablehnung, was gefehlt hat
+oder welcher Ausschluss gegriffen hat. Das erleichtert die Prüfung im Merge
+und die Fehlersuche.
 
-Die Gewichte und Schwellen sind Konstanten in `helpers.matching` und werden
-gegen den Goldstandard eingestellt.
+**Folge:** Werke ohne Ort oder ohne Regie werden weiterhin nicht gefunden.
+Das betrifft vor allem die HDF, der der Produktionsort durchgehend fehlt.
+Das ist so gewollt („lieber auslassen“) und lässt sich später über
+Datenanreicherung oder eine manuelle Prüfung ähnlicher Werke im
+Redaktionssystem angehen, wie es die Metadatengruppe als Perspektive
+genannt hat.
 
 ### Was sich an der Schnittstelle ändert
 
 - `POST /rest/v1/matches` bleibt. Die Antwort enthält zusätzlich je Treffer
-  die Belege.
+  die Begründung (Titelregel, Regie, Ort, gegebenenfalls Kennung).
 - Die Grenze von zehn Treffern bleibt als Schutz: Ein Werk mit sehr vielen
   Kandidaten (häufige Titel wie „Interview“) wird gemeldet, nicht
   zusammengeführt.
@@ -240,19 +290,34 @@ mit dem Snapshot gemessen und hier dokumentiert.
 
 ## Offene Fragen
 
-1. Sollen `Creator` und `Filmmaker` in `DirectingActivity` als Regie
-   zählen?
-2. War mit `Editor` die Redaktion gemeint oder der Schnitt (`FilmEditor`)?
-3. Reichen für Werke ohne Ort oder ohne Regie Titel, Jahr und eine weitere
-   Person (z. B. Kamera)?
+Beantwortet von der Metadatengruppe am 17.12.2026 (übermittelt von Jasper
+Stratil, eingearbeitet oben):
+
+1. ~~Sollen `Creator` und `Filmmaker` als Regie zählen?~~ Ja, sie sind der
+   Regie gleichgestellt.
+2. ~~War mit `Editor` die Redaktion oder der Schnitt gemeint?~~ Weder noch:
+   `Editor` wird durch `Creator` ersetzt, `FilmEditor` ist kein Kriterium.
+3. ~~Reichen Titel, Jahr und eine weitere Person (z. B. Kamera)?~~ Nein,
+   vorerst keine alternativen Kombinationen.
+5. ~~Sprachfassungen: Treffer oder Variante?~~ Vorerst außerhalb des
+   Aufgabenbereichs, ebenso Serien und Teil/Ganzes (siehe Frage 8).
+6. ~~Werke mit ausschließlich entfernten Exemplaren?~~ Werden mitverglichen.
+7. ~~Länder zusammenführen?~~ Äquivalenzlisten aus vertrauenswürdigen
+   Quellen erproben; keine abschließende Regel.
+
+Noch offen:
+
 4. Sollen Treffer **innerhalb** einer Einrichtung (Doppelerfassungen)
    gemeldet werden oder nur zwischen Einrichtungen?
-5. Sind Sprachfassungen (deutsch/englisch) desselben Films ein Treffer oder
-   eine Variante (`is_variant_of`)?
-6. Werke, deren Exemplare alle `Removed` sind, liegen weiter im
-   Lookup-Index. Mitvergleichen oder ausnehmen?
-7. Länder zusammenführen: Wie werden BRD, DDR, Deutsches Reich und
-   Deutschland behandelt?
+8. Stimmt unsere Lesart zu Frage 5: Serien, Teile und Sprachfassungen
+   werden nicht verknüpft, aber weiterhin als Dubletten **ausgeschlossen**
+   (Ausschlüsse 1 und 2)? Ohne die Ausschlüsse würde „Das Boot“ wieder zu
+   „Das Boot – Teil 5“ passen.
+9. Darf eine gleiche externe Kennung (Filmportal, EIDR) Regie oder Ort
+   ersetzen, oder ist auch das eine alternative Kombination, die vorerst
+   entfällt?
+10. Welche Quelle gilt für die Äquivalenzliste der Orte als vertrauenswürdig
+    (etwa Wikidata, GND, TGN), und wer pflegt sie?
 
 ## Nächste Schritte
 
