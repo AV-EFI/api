@@ -167,7 +167,7 @@ implementation mode does not override the Plan Mode attribution.
 
 ### Assisted Development Trailers
 
-When AI/ML agents assist with code changes, commit messages MUST include an `Assisted-by` trailer following Linux kernel conventions:
+When AI/ML agents assist with code changes, commit messages MUST include an `Assisted-by` trailer:
 
 ```
 describe the change in one line
@@ -203,7 +203,6 @@ Assisted-by: codex:GPT-4
 - The `Assisted-by` trailer goes at the **end** of the commit message
 - Use format: `<agent_name>:<model_version>`
 - Only one `Assisted-by` trailer per commit (use multiple agents separated by commas if needed)
-- This aligns with Linux kernel coding-assistant conventions: https://docs.kernel.org/process/coding-assistants.html
 
 ### Conventional Commits
 
