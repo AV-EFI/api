@@ -154,8 +154,7 @@ The release rules and the MAJOR/MINOR/PATCH definitions are in
   pre-commit hooks, pytest against PostgreSQL, and a pull-request
   image build, for `main` and pull requests.
 - **GitLab CI** (`.gitlab-ci.yml`): the same checks without the image
-  build, for pushes to every branch except `main`; pushes to `testbed`
-  and `production` then trigger deployment.
+  build, for pushes to every branch except `main`.
 
 ## Commit Message Guidelines
 
