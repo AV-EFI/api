@@ -65,6 +65,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          # Commit-message checks need the base commit of the range.
+          fetch-depth: 0
 
       - name: Restore uv cache
         uses: actions/cache/restore@v6
@@ -86,6 +89,21 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --group dev --locked
+
+      - name: Check commit messages
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            base=$(git merge-base "origin/$BASE_REF" HEAD)
+          elif [ -n "$BEFORE" ] \
+            && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            base=$(git merge-base "$BEFORE" HEAD 2>/dev/null || echo "$BEFORE")
+          else
+            base=$(git rev-parse HEAD~1 2>/dev/null || git rev-parse HEAD)
+          fi
+          uv run gitlint --fail-without-commits --commits "$base..HEAD"
 
       - name: Run pre-commit hooks
         uses: pre-commit/action@v3.0.1

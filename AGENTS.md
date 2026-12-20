@@ -79,11 +79,15 @@ uv run ruff check --fix
 # Format code
 uv run ruff format
 
-# Install hooks, including the gitleaks environment
+# Install hooks, including the gitleaks and commit-message environments
 uv run pre-commit install --install-hooks
+uv run pre-commit install --hook-type commit-msg
 
-# Run all hooks, including gitleaks
+# Run all file hooks, including gitleaks
 uv run pre-commit run --all-files
+
+# Check every unpushed commit message
+uv run gitlint --commits origin/main..HEAD
 
 # Scan the full history for secrets (the hook only scans staged changes)
 docker run --rm -v "$PWD:/repo" \
@@ -158,6 +162,15 @@ The release rules and the MAJOR/MINOR/PATCH definitions are in
 
 ## Commit Message Guidelines
 
+### Language
+
+Commit messages MUST be written in English.
+
+### Line length
+
+Wrap every line of the commit message at 72 characters. The commit-msg hook
+enforces this; `git commit -m` does not rewrap automatically.
+
 ### Assisted-by mode convention
 
 When work is designed in Plan Mode and implemented in a different mode, the
@@ -171,7 +184,7 @@ When AI/ML agents assist with code changes, commit messages MUST include an `Ass
 ```
 describe the change in one line
 
-More detailed explanatory text, if necessary. Wrap at 79 chars.
+More detailed explanatory text, if necessary. Wrap at 72 chars.
 
 - Fixed issue X in component Y
 - Added feature Z with proper error handling

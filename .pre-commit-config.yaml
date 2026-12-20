@@ -13,6 +13,13 @@ repos:
     rev: v8.30.1
     hooks:
     -   id: gitleaks
+-   repo: https://github.com/jorisroovers/gitlint
+    rev: v0.19.1
+    hooks:
+    -   id: gitlint
+        # Only lint the message file; --staged needs user.name in git config.
+        args: [--msg-filename]
+        stages: [commit-msg]
 -   repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
     rev: 0.13.8
