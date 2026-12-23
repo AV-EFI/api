@@ -1,111 +1,110 @@
-# Merge von Filmwerken: Datenlage und Vorschlag zur Semantik
+# Merging film works: data and proposed semantics
 
-> **Stand:** Entwurf zur Abstimmung (Paket 2b). Er baut auf dem
-> Zwischenstand in `app/helpers/merge.py` (Commit `ed8402e`) auf und soll
-> die Merge-Semantik festhalten, bevor die Umsetzung weitergeht.
+> **Status:** draft for discussion (package 2b). It builds on the
+> preliminary implementation in `app/helpers/merge.py` (commit `ed8402e`)
+> and is meant to settle the merge semantics before the implementation
+> continues.
 
-Der Merge führt zwei Werke (`avefi:WorkVariant`) zusammen, die das Matching
-(Paket 2a, Konzept im Entwurf in #4) als dasselbe Werk erkannt hat. Diese
-Seite zeigt, welche Felder sich in echten Kandidatenpaaren unterscheiden,
-schlägt je Feld eine Regel vor und sammelt die offenen Fragen.
+The merge combines two works (`avefi:WorkVariant`) that the matching
+(package 2a, draft concept in #4) has recognised as the same work. This
+page shows which fields differ in real candidate pairs, proposes a rule for
+each field and collects the open questions.
 
-## Datengrundlage
+## Data
 
-Ausgewertet sind die 265 Kandidatenpaare aus einem vollen Lauf des heutigen
-Matchers auf dem Snapshot vom 07.12.2026. Paare aus Teil und Ganzem sowie
-Geschwister sind schon herausgenommen. Es bleiben:
+The analysis covers the 265 candidate pairs from a full run of the current
+matcher on the snapshot of 07.12.2026. Pairs of part and whole as well as
+siblings have already been removed. This leaves:
 
-- 143 Paare innerhalb einer Einrichtung: 84 bei der Deutschen
-  Kinemathek, 55 bei der TIB (meist deutsche und englische Fassung
-  desselben Lehrfilms), 4 beim Filmmuseum Düsseldorf,
-- 122 Paare über Einrichtungen hinweg, alle zwischen dem Filmmuseum
-  Düsseldorf und der Deutschen Kinemathek.
+- 143 pairs within one institution: 84 at the Deutsche Kinemathek, 55 at
+  the TIB (mostly the German and English version of the same educational
+  film), 4 at the Filmmuseum Düsseldorf,
+- 122 pairs across institutions, all between the Filmmuseum Düsseldorf and
+  the Deutsche Kinemathek.
 
-Die Paare sind noch nicht gegen den Goldstandard geprüft. Die Zahlen zeigen,
-welche Regeln in den Daten greifen, nicht wie viele Paare wirklich
-zusammengehören.
+The pairs have not been checked against the gold standard yet. The numbers
+show which rules apply to the data, not how many pairs really belong
+together.
 
-## Was sich in den Paaren unterscheidet
+## What differs within the pairs
 
-| Feld | über Einrichtungen hinweg (122) | innerhalb einer Einrichtung (143) |
+| Field | across institutions (122) | within one institution (143) |
 |---|---|---|
-| Haupttitel | 108 nur Groß-/Kleinschreibung, 5 nur Satzzeichen, 7 verschieden, 2 gleich | 93 verschieden (meist Übersetzung), 48 gleich |
-| Produktionsjahr | 56 gleich, 57 überlappend (z. B. `1973/1974` und `1974`), 9 um ein Jahr verschieden | 122 gleich, 17 überlappend, 4 um ein Jahr verschieden |
-| Regie | 119 gleich, 3 überlappend | 89 gleich, 51 beide leer, 3 überlappend |
-| Produktionsland | 36 gleich, 82 nur verschieden benannt, 4 überlappend | 135 gleich, 5 überlappend, 3 verschieden |
-| Form (`has_form`) | 120 nur bei einem vorhanden | 32 gleich, 30 überlappend, 9 widersprüchlich |
-| Genre | 43 nur bei einem, 79 beide leer | 56 gleich, 28 nur bei einem, 2 widersprüchlich |
-| Kennungen (`same_as`) | nie dieselbe Kategorie | 58 gemeinsame Kennung, 24 widersprüchlich |
-| `type` | 1 verschieden | 3 verschieden |
+| Primary title | 108 differ in case only, 5 in punctuation only, 7 different, 2 equal | 93 different (mostly translations), 48 equal |
+| Production year | 56 equal, 57 overlapping (e.g. `1973/1974` and `1974`), 9 one year apart | 122 equal, 17 overlapping, 4 one year apart |
+| Director | 119 equal, 3 overlapping | 89 equal, 51 empty on both sides, 3 overlapping |
+| Country of production | 36 equal, 82 differ in name only, 4 overlapping | 135 equal, 5 overlapping, 3 different |
+| Form (`has_form`) | 120 present on one side only | 32 equal, 30 overlapping, 9 conflicting |
+| Genre | 43 on one side only, 79 empty on both sides | 56 equal, 28 on one side only, 2 conflicting |
+| Identifiers (`same_as`) | never the same category | 58 share an identifier, 24 conflicting |
+| `type` | 1 different | 3 different |
 
-Die 82 „verschieden benannten“ Länder sind fast alle dasselbe Land:
-`Bundesrepublik Deutschland (BRD)` gegen `Deutschland` (67 Paare),
-`Deutschland` gegen `Deutschland (Deutsches Reich)` (9), `BRD` gegen
-`Bundesrepublik Deutschland (BRD)` (3). Die 24 widersprüchlichen Kennungen
-sind bis auf eine EIDR-Kennungen der TIB: deutsche und englische Fassung
-haben jeweils eine eigene EIDR-Kennung.
+The 82 countries that "differ in name only" are almost all the same
+country: `Bundesrepublik Deutschland (BRD)` versus `Deutschland` (67
+pairs), `Deutschland` versus `Deutschland (Deutsches Reich)` (9), `BRD`
+versus `Bundesrepublik Deutschland (BRD)` (3). All but one of the 24
+conflicting identifiers are EIDR identifiers of the TIB: the German and the
+English version each have an EIDR identifier of their own.
 
-## Vorschlag je Feld
+## Proposed rule for each field
 
-| Feld | Regel |
+| Field | Rule |
 |---|---|
-| `type`, `variant_type` | Müssen gleich sein, sonst kein Merge (so auch im Zwischenstand). |
-| Haupttitel | Unterscheiden sich die Titel nur in der Groß-/Kleinschreibung, gewinnt die gemischte Schreibweise. Sonst bleibt der Haupttitel des Zielwerks, der andere wird Alternativtitel; ein `PreferredTitle` geht dabei vor. Das entspricht dem Zwischenstand. |
-| Alternativtitel | Vereinigung, Dubletten nach Groß-/Kleinschreibung und Satzzeichen erkennen. |
-| Produktionsjahr | Vereinigung der Zeiträume: aus `1973/1974` und `1974` wird `1973/1974`. Liegen die Zeiträume mehr als ein Jahr auseinander, kein automatischer Merge. Unsicherheitszeichen (`~`, `?`) bleiben erhalten, wenn eine Seite sie trägt. |
-| Personen je Tätigkeit | Vereinigung je Tätigkeit (Regie, Kamera …). Gleiche Person erkennen zuerst über Normdaten (`same_as`), sonst über den normalisierten Namen. |
-| Produktionsland | Gleichheit über Normdaten (GND, TGN) feststellen, nicht über den Namen. Bei verschiedenen Namen für dasselbe Land bleibt der genauere (z. B. `Deutschland (Deutsches Reich)`); welcher das ist, muss eine Vokabularregel festlegen. |
-| Form, Genre, Schlagworte | Vereinigung. |
-| Kennungen (`same_as`) | Vereinigung. Zwei verschiedene Kennungen derselben Kategorie (z. B. zwei EIDR) sprechen gegen dasselbe Werk: kein Merge, das Paar geht zurück ans Matching. |
-| `described_by` | offen, siehe Frage 1 |
+| `type`, `variant_type` | Must be equal, otherwise no merge (as in the preliminary implementation). |
+| Primary title | If the titles differ in case only, the mixed-case spelling wins. Otherwise the primary title of the target work stays and the other one becomes an alternative title; a `PreferredTitle` takes precedence. This matches the preliminary implementation. |
+| Alternative titles | Union; duplicates are detected regardless of case and punctuation. |
+| Production year | Union of the periods: `1973/1974` and `1974` become `1973/1974`. If the periods are more than one year apart, there is no automatic merge. Uncertainty markers (`~`, `?`) are kept if one side carries them. |
+| Persons per activity | Union per activity (directing, camera …). The same person is recognised by authority data (`same_as`) first, otherwise by the normalised name. |
+| Country of production | Equality is determined by authority data (GND, TGN), not by name. If the same country has different names, the more specific one stays (e.g. `Deutschland (Deutsches Reich)`); a vocabulary rule has to define which one that is. |
+| Form, genre, subjects | Union. |
+| Identifiers (`same_as`) | Union. Two different identifiers of the same category (e.g. two EIDR identifiers) indicate different works: no merge, the pair goes back to the matching. |
+| `described_by` | open, see question 1 |
 
-Zwei Befunde gehören eher ins Matching als in den Merge: verschiedene
-Kennungen derselben Kategorie und `Trailer` auf nur einer Seite
-(`has_form`, 49 der 265 Paare). Beides kennzeichnet verschiedene Werke.
-Das Matching-Konzept schließt widersprüchliche Kennungen schon aus; der
-Trailer kommt dort als Ausschluss dazu.
+Two findings belong to the matching rather than the merge: different
+identifiers of the same category, and `Trailer` on one side only
+(`has_form`, 49 of the 265 pairs). Both indicate different works. The
+matching concept already excludes conflicting identifiers; the trailer is
+added there as an exclusion.
 
-## Anmerkungen zum Zwischenstand
+## Notes on the preliminary implementation
 
-Beim Lesen von `merge.py` sind mir drei Stellen aufgefallen. Vielleicht
-sind sie schon bekannt, weil der Stand ausdrücklich unvollständig ist:
+Three spots stood out while reading `merge.py`. They may already be known,
+since the code is explicitly marked as incomplete:
 
-1. In `process_titles` prüft `if pick > 1`. `compare_and_pick` gibt aber
-   nur −1, 0 oder 1 zurück, deshalb wird ein Haupttitel in Großbuchstaben
-   nie durch die gemischte Schreibweise ersetzt. Gemeint ist vermutlich
-   `pick > 0`.
-2. `events_merge` gibt nach dem Zusammenführen der Daten eines
-   `ProductionEvent` nichts zurück. `incorporate_event` hängt das Ereignis
-   deshalb zusätzlich an, und das Werk hat danach zwei
-   Produktionsereignisse.
-3. Personen und Orte innerhalb eines Ereignisses werden noch nicht
-   zusammengeführt. Laut Tabelle betrifft das vor allem die Länder.
+1. `process_titles` checks `if pick > 1`. However, `compare_and_pick` only
+   returns −1, 0 or 1, so a primary title in capitals is never replaced by
+   the mixed-case spelling. The intended check is probably `pick > 0`.
+2. `events_merge` returns nothing after merging the dates of a
+   `ProductionEvent`. `incorporate_event` therefore appends the event as
+   well, and the work ends up with two production events.
+3. Persons and places within an event are not merged yet. According to the
+   table, this mainly concerns the countries.
 
-## Offene Fragen
+## Open questions
 
-1. **Zusammenführen oder verknüpfen:** Werden Werke verschiedener
-   Einrichtungen inhaltlich zu einem Datensatz zusammengeführt, oder nur
-   über `same_as` verknüpft, während jede Einrichtung ihren Datensatz
-   behält? Davon hängt ab, wer in `described_by` steht und wer den
-   Datensatz später ändern darf.
-2. **Was wird aus dem zweiten Werk?** Bleibt seine PID als Verweis auf das
-   Zielwerk bestehen? Die Manifestationen müssen dann umgehängt werden
+1. **Merge or link:** Are works of different institutions merged into one
+   record, or only linked through `same_as` while each institution keeps
+   its own record? This determines who appears in `described_by` and who
+   may change the record later.
+2. **What happens to the second work?** Does its PID remain as a reference
+   to the target work? The manifestations then have to be reattached
    (`is_manifestation_of`).
-3. **Welches Werk ist das Ziel?** Vorschlag: das ältere, also das mit der
-   früher vergebenen PID.
-4. **Wer stößt den Merge an?** Automatisch nach dem Matching, oder erst
-   nach Bestätigung durch eine der beteiligten Einrichtungen?
-5. **Rückgängig machen:** Muss ein Merge umkehrbar sein? Dann muss der
-   Ausgangszustand beider Werke gespeichert werden.
-6. **Länder:** Welche Bezeichnung gilt, wenn zwei Einrichtungen dasselbe
-   Land verschieden benennen?
-7. **Sprachfassungen:** Sind die deutsche und die englische Fassung eines
-   TIB-Lehrfilms ein Werk (Merge) oder zwei Fassungen (eigene Werke mit
-   Verweis)?
+3. **Which work is the target?** Proposal: the older one, i.e. the one
+   whose PID was assigned first.
+4. **Who triggers the merge?** Does it run automatically after the
+   matching, or only after one of the institutions involved has confirmed
+   it?
+5. **Undo:** Does a merge have to be reversible? If so, the original state
+   of both works has to be stored.
+6. **Countries:** Which name applies if two institutions name the same
+   country differently?
+7. **Language versions:** Are the German and the English version of a TIB
+   educational film one work (merge) or two versions (separate works with a
+   reference)?
 
-## Nächste Schritte
+## Next steps
 
-- Fragen klären, danach die Regeln in `merge.py` umsetzen. Für jede Zeile
-  der Tabelle oben gibt es einen Test.
-- Die Paare des Goldstandards durch den Merge laufen lassen und das
-  Ergebnis stichprobenartig mit den Einrichtungen prüfen.
+- Settle the questions, then implement the rules in `merge.py`. Each row of
+  the table above gets a test.
+- Run the pairs of the gold standard through the merge and check samples of
+  the result with the institutions.
